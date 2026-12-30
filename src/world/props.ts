@@ -1,0 +1,123 @@
+import * as THREE from 'three';
+import { Kit, loft, turned } from './build';
+import { rng } from '../core/math';
+
+interface Entry { id: number; x: number; z: number; range: number; on: boolean }
+/** كل الأدوات ذات الخامة الواحدة في BatchedMesh واحد: استدعاء رسم واحد مع استبعاد البعيد وما خارج الكاميرا. */
+export class Instancer {
+  group = new THREE.Group();
+  private defs = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material; range: number; all: { m: THREE.Matrix4; x: number; z: number; c: THREE.Color }[] }>();
+  private sets: { mesh: THREE.BatchedMesh; list: Entry[] }[] = [];
+  define(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, range = 170) { this.defs.set(name, { geo, mat, range, all: [] }); }
+  put(name: string, x: number, y: number, z: number, h = 0, s: number | [number, number, number] = 1, color: THREE.ColorRepresentation = 0xffffff) {
+    const sc = typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s);
+    this.defs.get(name)!.all.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h), sc), x, z, c: new THREE.Color(color) });
+  }
+  finish(shadows: boolean) {
+    const byMat = new Map<THREE.Material, typeof this.defs extends Map<string, infer D> ? D[] : never>();
+    for (const d of this.defs.values()) if (d.all.length) byMat.set(d.mat, [...(byMat.get(d.mat) ?? []), d]);
+    for (const [mat, ds] of byMat) {
+      const mesh = new THREE.BatchedMesh(ds.reduce((n, d) => n + d.all.length, 0), ds.reduce((n, d) => n + d.geo.attributes.position!.count, 0), 0, mat), list: Entry[] = [];
+      for (const d of ds) { const g = mesh.addGeometry(d.geo); for (const a of d.all) { const id = mesh.addInstance(g); mesh.setMatrixAt(id, a.m); mesh.setColorAt(id, a.c); list.push({ id, x: a.x, z: a.z, range: d.range, on: true }); } }
+      mesh.castShadow = shadows && !mat.transparent; mesh.receiveShadow = true; mesh.sortObjects = false; mesh.frustumCulled = false; this.group.add(mesh); this.sets.push({ mesh, list });
+    }
+  }
+  update(x: number, z: number, scale: number) {
+    for (const s of this.sets) for (const e of s.list) { const R = e.range * scale, on = (e.x - x) ** 2 + (e.z - z) ** 2 < R * R; if (on !== e.on) { e.on = on; s.mesh.setVisibleAt(e.id, on); } }
+  }
+}
+
+function leafTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!, r = rng(8);
+  for (let i = 0; i < 230; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 106, x = 128 + Math.cos(a) * q, y = 128 + Math.sin(a) * q; g.save(); g.translate(x, y); g.rotate(r() * 6.28); const v = r(); g.fillStyle = `rgb(${60 + v * 70},${80 + v * 66},${36 + v * 34})`; g.beginPath(); g.ellipse(0, 0, 13, 5, 0, 0, 7); g.fill(); g.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function frondTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512; const g = c.getContext('2d')!, r = rng(6);
+  for (let y = 14; y < 500; y += 8) { const w = 58 * Math.sin(Math.min(1, (512 - y) / 130) * 1.57) * (0.6 + 0.4 * Math.min(1, y / 120)); for (const s of [1, -1]) { const v = r(); g.strokeStyle = `rgb(${84 + v * 60},${104 + v * 50},${48 + v * 28})`; g.lineWidth = 4.6; g.beginPath(); g.moveTo(64, y); g.lineTo(64 + s * w, y - 40); g.stroke(); } }
+  g.strokeStyle = '#8d7f4a'; g.lineWidth = 6; g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 512); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function treeLeaves() {
+  const r = rng(17), pos: number[] = [], nor: number[] = [], uv: number[] = [], v = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3();
+  for (let i = 0; i < 46; i++) {
+    const th = r() * 6.283, ph = Math.acos(1 - r() * 1.55), q = 0.55 + r() * 0.5;
+    const c = new THREE.Vector3(Math.sin(ph) * Math.cos(th) * 1.65 * q, 3.3 + Math.cos(ph) * 1.25 * q, Math.sin(ph) * Math.sin(th) * 1.65 * q);
+    v.set(c.x, (c.y - 2.7) * 1.2, c.z).normalize();
+    u.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(v).normalize(); w.crossVectors(v, u);
+    const s = 0.72 + r() * 0.35, k = (a: number, b: number) => [c.x + u.x * a * s + w.x * b * s, c.y + u.y * a * s + w.y * b * s, c.z + u.z * a * s + w.z * b * s];
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) { pos.push(...k(a, b)); nor.push(v.x, v.y, v.z); uv.push((a + 1) / 2, (b + 1) / 2); }
+  }
+  return raw(pos, nor, uv);
+}
+function raw(pos: number[], nor: number[], uv: number[]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g; }
+/** يطابق صفات هندسات Kit: لون أبيض بلا إحداثيات خامة. */
+function plain(g: THREE.BufferGeometry) { g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position!.count * 3).fill(1), 3)); return g; }
+function fronds() {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], r = rng(44), H = 6.6;
+  for (let i = 0; i < 22; i++) {
+    const a = i * 2.399, lift = 1.15 - (i / 22) * 1.75, L = 2.5 + r() * 0.5, N = 5, p: THREE.Vector3[] = [], cx = Math.cos(a), cz = Math.sin(a);
+    let ang = lift, x = 0, y = H;
+    p.push(new THREE.Vector3(0, y, 0));
+    for (let k = 0; k < N; k++) { x += (Math.cos(ang) * L) / N; y += (Math.sin(ang) * L) / N; ang -= 0.36; p.push(new THREE.Vector3(cx * x, y, cz * x)); }
+    for (let k = 0; k < N; k++) for (const s of [1, -1]) {
+      const w = 0.42, A = p[k]!, B = p[k + 1]!, off = (q: THREE.Vector3) => new THREE.Vector3(q.x - cz * w * s, q.y - 0.17, q.z + cx * w * s), C = off(B), D = off(A), v0 = k / N, v1 = (k + 1) / N, e = 0.5 + 0.5 * s;
+      for (const [q, U, V] of [[A, 0.5, v0], [B, 0.5, v1], [C, e, v1], [A, 0.5, v0], [C, e, v1], [D, e, v0]] as const) { pos.push(q.x, q.y, q.z); nor.push(cx * 0.35, 0.93, cz * 0.35); uv.push(U, V); }
+    }
+  }
+  return raw(pos, nor, uv);
+}
+function rubble() {
+  const r = rng(77), k = new Kit(), base = new THREE.SphereGeometry(1, 22, 9, 0, Math.PI * 2, 0, Math.PI / 2), p = base.attributes.position!;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = Math.sin(x * 7 + z * 3) * 0.13 + Math.sin(z * 9 - x * 4) * 0.1, f = 1 + n; p.setXYZ(i, x * f * 3.4, Math.max(-0.05, y * f * 1.35 + n * 0.5 * y), z * f * 3.1); }
+  base.computeVertexNormals(); k.add(base, 0xa3978a);
+  for (let i = 0; i < 40; i++) { const a = r() * 6.283, q = 0.6 + r() * 3.3, h = Math.max(0.06, 1.25 * (1 - (q / 3.7) ** 2)), s = 0.15 + r() * 0.42; k.box(s * 1.7, s * 0.7, s * 1.2, [0xb3a797, 0x968b7d, 0xc4baa9, 0x8a6f58][i % 4]!, { p: [Math.cos(a) * q, h, Math.sin(a) * q], r: [r() * 3, r() * 3, r() * 3] }); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.4; k.box(1.9, 0.17, 1.4, 0xb8ad9d, { p: [Math.cos(a) * 1.7, 0.95, Math.sin(a) * 1.7], r: [0.5 * Math.sin(a), a, 0.55 * Math.cos(a)] }); for (let j = 0; j < 4; j++) k.cyl(0.013, 0.013, 0.9, 0x70452c, { p: [Math.cos(a) * 1.9 + j * 0.16, 1.35, Math.sin(a) * 1.9], r: [r() * 1.4 - 0.7, 0, r() * 1.4 - 0.7] }, 4); }
+  return k.build();
+}
+
+export function defineProps(I: Instancer) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+  const cloth = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.95, vertexColors: true });
+  const leaf = new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 });
+  const palm = new THREE.MeshStandardMaterial({ map: frondTexture(), alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.85 });
+  // النخلة
+  const tr = new Kit(), prof: [number, number][] = [[0.27, 0]];
+  for (let i = 0; i < 17; i++) { const y = 0.1 + i * 0.385, w = 0.2 - i * 0.004; prof.push([w + 0.045, y + 0.3], [w, y + 0.33]); }
+  tr.add(turned(prof, 1, 9), 0x8d7455); tr.ball(0.3, 0x7f6a45, { p: [0, 6.55, 0], s: [1, 1.1, 1] });
+  for (let i = 0; i < 4; i++) tr.ball(0.16, 0xb5702c, { p: [Math.cos(i * 1.6) * 0.42, 6.1, Math.sin(i * 1.6) * 0.42], s: [1, 1.8, 1] }, 7, 5);
+  I.define('palmTrunk', tr.build(), m); I.define('palmLeaf', fronds(), palm);
+  I.define('treeTrunk', new Kit().cyl(0.09, 0.17, 2.4, 0x7c674e, { p: [0, 1.2, 0] }, 8).cyl(0.05, 0.08, 1.2, 0x7c674e, { p: [0.3, 2.6, 0], r: [0, 0, -0.6] }, 6).cyl(0.05, 0.08, 1.2, 0x7c674e, { p: [-0.25, 2.6, 0.15], r: [0.3, 0, 0.6] }, 6).build(), m);
+  I.define('treeLeaf', treeLeaves(), leaf);
+  I.define('rubble', rubble(), m);
+  // خزانات الأسطح وألواح شمسية وصحون
+  I.define('tank', new Kit().add(turned([[0, 0.35], [0.5, 0.35], [0.52, 0.4], [0.52, 0.75], [0.49, 0.78], [0.52, 0.82], [0.52, 1.2], [0.42, 1.36], [0.16, 1.42], [0.15, 1.5], [0, 1.5]], 1, 14), 0xffffff).box(0.9, 0.06, 0.9, 0x8a8478, { p: [0, 0.32, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [0.35, 0.16, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [-0.35, 0.16, 0] }).build(), m, 150);
+  const sol = new Kit(); for (let i = 0; i < 3; i++) { sol.box(1.0, 0.04, 1.7, 0x1c2b46, { p: [i * 1.06 - 1.06, 0.62, 0], r: [0.5, 0, 0] }); sol.box(1.04, 0.03, 0.03, 0xc9ccd0, { p: [i * 1.06 - 1.06, 0.66, 0.02], r: [0.5, 0, 0] }); } sol.box(0.05, 1.0, 0.05, 0x9a9a96, { p: [1.3, 0.5, -0.6] }).box(0.05, 1.0, 0.05, 0x9a9a96, { p: [-1.3, 0.5, -0.6] });
+  I.define('solar', sol.build(), m, 120);
+  I.define('dish', new Kit().add(new THREE.SphereGeometry(0.5, 12, 5, 0, 6.284, 0, 0.85), 0xbfbcb3, { p: [0, 0.85, 0.35], r: [-1.9, 0, 0], s: [1, 0.7, 1] }).cyl(0.03, 0.03, 0.8, 0x85827a, { p: [0, 0.4, 0] }, 6).build(), cloth, 80);
+  // عمود كهرباء
+  I.define('pole', new Kit().cyl(0.09, 0.14, 7.6, 0x7b6a54, { p: [0, 3.8, 0] }, 8).box(1.7, 0.1, 0.1, 0x6b5a46, { p: [0, 7.1, 0] }).box(1.1, 0.09, 0.09, 0x6b5a46, { p: [0, 6.5, 0] }).cyl(0.05, 0.05, 0.14, 0xd8d5cb, { p: [0.75, 7.2, 0] }, 6).cyl(0.05, 0.05, 0.14, 0xd8d5cb, { p: [-0.75, 7.2, 0] }, 6).box(0.4, 0.55, 0.26, 0x8b8f8a, { p: [0, 5.4, 0.2] }).build(), m);
+  // بسطة خضار بمظلة تُصبغ
+  const st = new Kit();
+  st.box(2.0, 0.07, 1.1, 0x9a7850, { p: [0, 0.78, 0], r: [0.16, 0, 0] }); for (const x of [-0.9, 0.9]) for (const z of [-0.45, 0.45]) st.box(0.06, 0.76, 0.06, 0x7d6140, { p: [x, 0.38, z] });
+  const veg = [0xc23a28, 0xe08a2c, 0x5d8a3a, 0xe3c545, 0x6e3a63, 0x3f7a3f];
+  for (let i = 0; i < 6; i++) { const cx = (i % 3) * 0.64 - 0.64, cz = Math.floor(i / 3) * 0.5 - 0.25; st.box(0.58, 0.14, 0.44, 0xb08a5a, { p: [cx, 0.88 - cz * 0.16, cz], r: [0.16, 0, 0] }); for (let j = 0; j < 9; j++) st.ball(0.075, veg[i]!, { p: [cx + (j % 3) * 0.17 - 0.17, 0.98 - cz * 0.16, cz + Math.floor(j / 3) * 0.13 - 0.13] }, 6, 5); }
+  st.cyl(0.03, 0.03, 2.4, 0x8a8a84, { p: [0, 1.2, -0.4] }, 6);
+  I.define('stall', st.build(), m, 130);
+  const um: number[] = [], un: number[] = [], uu: number[] = [];
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283, b = ((i + 1) / 8) * 6.283, R = 1.45, A = [0, 2.65, -0.4], B = [Math.cos(b) * R, 2.15, Math.sin(b) * R - 0.4], C = [Math.cos(a) * R, 2.15, Math.sin(a) * R - 0.4], q = (a + b) / 2, D = [C[0]!, 1.98, C[2]!], F = [B[0]!, 1.98, B[2]!]; um.push(...A, ...B, ...C, ...C, ...B, ...F, ...C, ...F, ...D); for (let j = 0; j < 3; j++) un.push(Math.cos(q) * 0.33, 0.94, Math.sin(q) * 0.33); for (let j = 0; j < 6; j++) un.push(Math.cos(q), 0.2, Math.sin(q)); uu.push(...new Array<number>(18).fill(0)); }
+  I.define('umbrella', plain(raw(um, un, uu)), cloth, 130);
+  { const aw = new Kit().box(1, 0.05, 1.5, 0xffffff, { r: [0.24, 0, 0] }).box(1, 0.2, 0.03, 0xe8e4d8, { p: [0, -0.28, 0.72] }); I.define('awning', aw.build(), m, 110); }
+  // حاجز إسمنتي وبرميل
+  I.define('block', new Kit().add(loft([{ z: -0.95, w: 0.42, wt: 0.2, y0: 0, y1: 0.95, r: 0.03 }, { z: 0.95, w: 0.42, wt: 0.2, y0: 0, y1: 0.95, r: 0.03 }], true), 0xbab09f).box(0.44, 0.13, 1.92, 0xb8264f, { p: [0, 0.62, 0] }).build(), m);
+  I.define('barrel', new Kit().add(turned([[0, 0], [0.29, 0], [0.3, 0.28], [0.31, 0.3], [0.29, 0.32], [0.29, 0.58], [0.31, 0.6], [0.29, 0.62], [0.29, 0.88], [0, 0.88]], 1, 14), 0xffffff).build(), m, 80);
+  I.define('crate', new Kit().box(0.55, 0.38, 0.6, 0xbd9160, { p: [0, 0.19, 0] }).box(0.09, 0.385, 0.605, 0xe3d3b0, { p: [0, 0.19, 0] }).box(0.012, 0.18, 0.3, 0xf3f0e6, { p: [0.276, 0.19, 0] }).box(0.012, 0.18, 0.3, 0xf3f0e6, { p: [-0.276, 0.19, 0] }).build(), m, 110);
+  // مقعد حديقة وأرجوحة
+  I.define('bench', new Kit().box(1.6, 0.06, 0.42, 0x8f6f49, { p: [0, 0.45, 0] }).box(1.6, 0.34, 0.05, 0x8f6f49, { p: [0, 0.78, -0.2], r: [-0.15, 0, 0] }).box(0.1, 0.45, 0.42, 0xaaa294, { p: [0.62, 0.22, 0] }).box(0.1, 0.45, 0.42, 0xaaa294, { p: [-0.62, 0.22, 0] }).build(), m, 110);
+  const sw = new Kit(); for (const x of [-2.2, 2.2]) for (const s of [1, -1]) sw.cyl(0.05, 0.05, 2.7, x < 0 ? 0xc23a28 : 0x2f6fa3, { p: [x, 1.28, s * 0.55], r: [s * -0.42, 0, 0] }, 7); sw.cyl(0.055, 0.055, 4.4, 0xe0b04a, { p: [0, 2.5, 0], r: [0, 0, 1.5708] }, 7); for (const x of [-1.2, 0, 1.2]) { sw.box(0.46, 0.04, 0.22, 0x2f7d4f, { p: [x, 0.55, 0] }); for (const s of [1, -1]) sw.cyl(0.012, 0.012, 1.95, 0x77746c, { p: [x + s * 0.2, 1.52, 0] }, 4); }
+  I.define('swing', sw.build(), m, 140);
+  // خيمة قماش
+  const tn = new Kit(); tn.add(loft([{ z: -2, w: 1.7, wt: 0.12, y0: 0, y1: 2.1, r: 0.05 }, { z: 2, w: 1.7, wt: 0.12, y0: 0, y1: 2.1, r: 0.05 }], true), 0xe6e0d0).box(0.9, 1.5, 0.03, 0x4a4238, { p: [0, 0.75, 2.01] });
+  I.define('tent', tn.build(), m);
+  return { m };
+}

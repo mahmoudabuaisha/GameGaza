@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { clamp, damp, pick, rng } from '../core/math';
+import type { World } from '../world/world';
+import { trafficModel, type TrafficKind } from '../vehicles/models';
+import { local, type Body } from '../vehicles/physics';
+
+interface Car { kind: TrafficKind; s: number; dir: 1 | -1; v: number; max: number; off: number; x: number; z: number; h: number; wait: number; color: THREE.Color; len: number; cool: number; yield: number }
+const LEN: Record<TrafficKind, number> = { sedan: 2.1, van: 2.2, tuktuk: 1.5 };
+/** سير خفيف على خط الرحلة: يلتزم المسرب، ويقف للناس وللاعب. */
+export class Traffic {
+  group = new THREE.Group(); cars: Car[] = [];
+  private mesh = new Map<TrafficKind, [THREE.InstancedMesh, THREE.InstancedMesh]>(); private r;
+  constructor(private w: World, n: number, shadows: boolean) {
+    this.r = rng(w.level.seed + 9);
+    for (const k of ['sedan', 'van', 'tuktuk'] as const) {
+      const m = trafficModel(k), a = new THREE.InstancedMesh(m.body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.08 }), n), b = new THREE.InstancedMesh(m.glass, new THREE.MeshStandardMaterial({ color: 0x27343a, roughness: 0.1, metalness: 0.4 }), n);
+      a.castShadow = shadows; a.receiveShadow = true; a.setColorAt(0, new THREE.Color()); for (const q of [a, b]) { q.frustumCulled = false; q.count = 0; this.group.add(q); }
+      this.mesh.set(k, [a, b]);
+    }
+    for (let i = 0; i < n; i++) this.cars.push(this.spawn(60 + i * 75, i));
+  }
+  private spawn(s: number, i: number): Car {
+    const kind = (['sedan', 'tuktuk', 'van', 'sedan'] as const)[i % 4]!, dir = i % 4 === 1 ? 1 : -1;
+    const col = kind === 'tuktuk' ? pick(this.r, [0xb5402f, 0x2f6fa3, 0x2f7d5f]) : pick(this.r, [0xe5e1d6, 0xd9b233, 0x9fa5a6, 0x5a2a28, 0x3d566d]);
+    return { kind, s, dir, v: 4, max: kind === 'tuktuk' ? 5 : 6.5 + this.r() * 2, off: 0, x: 0, z: 0, h: 0, wait: 0, color: new THREE.Color(col), len: LEN[kind], cool: 0, yield: 0 };
+  }
+  reset(s: number) { this.cars.forEach((c, i) => { c.s = s + 60 + i * 55; c.wait = 0; this.place(c, 1); }); }
+  private place(c: Car, dt: number) {
+    const p = this.w.pose(c.s), e = this.w.roads.edges[this.w.roads.nearest(p.x, p.z)!.edge]!;
+    const want = c.dir > 0 ? Math.min(2.5, p.hw * 0.46) : e.oneway ? -7.6 : -Math.min(2.6, p.hw * 0.5);
+    // إذا تقابلت مع اللاعب في مكان ضيق تأخذ السيارة يمينها وتمر
+    const side = c.wait > 2 || c.yield > 0 ? 1.7 * Math.sign(want) : 0; if (c.wait > 2) c.yield = 5; c.yield = Math.max(0, c.yield - dt); const goal = want + side;
+    c.off = dt >= 1 ? want : damp(c.off, goal, 0.9, dt);
+    c.x = p.x + p.rx * c.off; c.z = p.z + p.rz * c.off;
+    const n = this.w.roads.push(c.x, c.z); if (n) { c.x += n[0]; c.z += n[1]; }
+    const h = p.h + (c.dir < 0 ? Math.PI : 0), d = Math.atan2(Math.sin(h - c.h), Math.cos(h - c.h)); c.h += dt >= 1 ? d : clamp(d, -1.6 * dt, 1.6 * dt);
+  }
+  /** يرجع سرعة الاصطدام إن حدث، ويدفع اللاعب خارج السيارة. */
+  update(dt: number, b: Body, s: number, truck: { front: number; rear: number }, trailer: [number, number][]): number {
+    let hit = 0; const L = this.w.path.length;
+    const mine: [number, number][] = [local(b.x, b.z, b.h, truck.front - 0.9, 0), local(b.x, b.z, b.h, 1.3, 0), local(b.x, b.z, b.h, -0.4, 0), ...trailer];
+    this.cars.forEach((c, i) => {
+      if (c.s < 12 || c.s > L - 12 || c.s < s - 70 || c.s > s + 230 || c.wait > 14) {
+        const far = Math.hypot(c.x - b.x, c.z - b.z) > 55;
+        if (far) { const q = s + (c.dir > 0 ? 75 : 130) + this.r() * 70; if (q < L - 20 && !this.cars.some((o) => o !== c && o.dir === c.dir && Math.abs(o.s - q) < 16)) { Object.assign(c, this.spawn(q, i)); this.place(c, 1); } else { c.v = 0; return; } }
+      }
+      let go: number = c.max;
+      const f = [Math.sin(c.h), Math.cos(c.h)] as const;
+      const ahead = (x: number, z: number, wide: number, range: number) => { const dx = x - c.x, dz = z - c.z, u = dx * f[0] + dz * f[1], v = Math.abs(dx * f[1] - dz * f[0]); if (u > 0 && u < c.len + range && v < wide) go = Math.min(go, Math.max(0, (u - c.len - 2.2) * 0.9)); };
+      for (const m of mine) ahead(m[0], m[1], c.wait > 3 ? 1.45 : 1.9, 11);
+      for (const o of this.cars) if (o !== c) { ahead(o.x, o.z, 1.7, 9); const gap = (o.s - c.s) * c.dir; if (o.dir === c.dir && gap > 0 && gap < 14) go = Math.min(go, Math.max(0, (gap - c.len - o.len - 1.6) * 0.8)); }
+      for (const p of this.w.crowd.people) if (Math.abs(p.x - c.x) < 12 && Math.abs(p.z - c.z) < 12) ahead(p.x, p.z, 1.3, 8);
+      c.v = damp(c.v, go, go < c.v ? 5 : 1.2, dt); if (go < 0.3 && c.v < 0.3) { c.v = 0; c.wait += dt; } else c.wait = 0;
+      c.s = clamp(c.s + c.v * c.dir * dt, 0, L); c.cool = Math.max(0, c.cool - dt); this.place(c, dt);
+      for (const q of [c.len * 0.5, -c.len * 0.5]) for (const m of mine) {
+        const x = c.x + f[0] * q, z = c.z + f[1] * q, d = Math.hypot(m[0] - x, m[1] - z), R = 1.75;
+        if (d < R && d > 1e-3) { const k = (R - d) / d; b.x += (m[0] - x) * k; b.z += (m[1] - z) * k; const rel = Math.hypot(Math.sin(b.h) * b.v - f[0] * c.v, Math.cos(b.h) * b.v - f[1] * c.v); if (c.cool <= 0 && rel > 1.8) { hit = Math.max(hit, rel); c.cool = 3; } const ahead = (m[0] - c.x) * f[0] + (m[1] - c.z) * f[1] > 0; if (ahead) c.v = 0; else b.v = Math.min(b.v, Math.max(0.5, c.v * 0.8)); }
+      }
+    });
+    return hit;
+  }
+  render() {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    for (const [k, [a, b]] of this.mesh) { let n = 0; for (const c of this.cars) { if (c.kind !== k) continue; m.compose(new THREE.Vector3(c.x, 0.02, c.z), q.setFromAxisAngle(y, c.h), one); a.setMatrixAt(n, m); b.setMatrixAt(n, m); a.setColorAt(n++, c.color); } a.count = b.count = n; a.visible = b.visible = n > 0; a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true; if (a.instanceColor) a.instanceColor.needsUpdate = true; }
+  }
+}

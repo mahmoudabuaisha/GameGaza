@@ -1,0 +1,21 @@
+{
+  "id": "rimal-1",
+  "line": "rimal",
+  "map": "rimal",
+  "timeOfDay": "morning",
+  "families": 12,
+  "parTime": 260,
+  "seed": 71,
+  "vehicle": "pickup",
+  "trailer": "open",
+  "cargo": { "basket": 6, "rice": 3, "oil": 3, "cans": 3 },
+  "depot": [-215, 492],
+  "landmark": { "type": "garden", "at": [-452, 300], "radius": 34 },
+  "stops": [
+    { "at": [-356, 57], "families": 6, "nameKey": "stop.rimal1.a", "speaker": "umSaeed" },
+    { "at": [20, 113], "families": 6, "nameKey": "stop.rimal1.b", "speaker": "abuNabil" }
+  ],
+  "potholes": 26,
+  "traffic": 5,
+  "crossings": 4
+}

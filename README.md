@@ -1,0 +1,73 @@
+# وصلت المعونة
+
+لعبة قيادة ثلاثية الأبعاد في المتصفح، باسم **بي هيومان**: حمّل المقطورة، سوق في شوارع غزة دون أن تتلف الحمولة، ووزّع على العائلات حسب بطاقاتها.
+
+> المخزن ونقاط التوزيع والعائلات من خيال اللعبة. لا تستعملها للوصول إلى أي مساعدة فعلية.
+
+**الحالة:** المرحلة الأولى (خط الرمال) كاملة وقابلة للعب. الباقي في [PLAN.md](PLAN.md).
+
+![القيادة](docs/drive.jpg)
+![التوزيع](docs/serve.jpg)
+
+## التشغيل
+
+```bash
+npm install
+npm run dev
+```
+
+ثم افتح <http://localhost:5173/play/>.
+
+| أمر | الوظيفة |
+|---|---|
+| `npm run build` | فحص الأنواع وبناء `dist/` |
+| `npm run preview` | تشغيل نسخة البناء |
+| `npm run test` | اختبارات الفيزياء والحمولة والنقاط والحفظ والمراحل |
+| `npm run e2e` | يكمل المرحلة الأولى آليًا على 3 قياسات (بعد `build`) |
+| `npm run map -- rimal` | إعادة استخراج الخريطة من OpenStreetMap |
+
+## التحكم
+
+| | كمبيوتر | جوال |
+|---|---|---|
+| توجيه | الأسهم أو A و D | سهمان |
+| بنزين ورجوع | ↑ و ↓ | زر البنزين وزر الرجوع |
+| فرامل | Space | زر الفرامل |
+| زمور، كاميرا، رجوع للطريق | H، C، R | أزرار الشاشة وقائمة الإيقاف |
+
+## الهيكل
+
+```
+src/config    الهوية (brand.ts) وأرقام اللعب (balance.ts)
+src/core      الصوت، الإدخال، الحفظ، الجودة
+src/world     الشوارع، المباني، الأدوات، الناس، الخامات
+src/vehicles  الفيزياء والنماذج
+src/gameplay  المهمة، الحمولة، التوزيع، السير، النقاط
+src/data      المراحل والخرائط والحوار والأصناف
+src/ui        الشاشات والأنماط
+tools         استخراج OpenStreetMap
+```
+
+## إضافة مرحلة
+
+1. أنشئ `src/data/levels/<id>.json` على نمط `rimal-1.json`. الإحداثيات بالمتر من `origin` الخريطة: x شرق، z جنوب.
+2. لخريطة جديدة أضف حدودها في `MAPS` داخل `tools/fetch-osm.mjs`، ثم شغّل `npm run map -- <id>`.
+3. أضف أسماء المحطات (خيالية) في `src/data/strings.ar.ts`.
+4. شغّل `npm run test`: يتأكد أن المسار ممكن وأن كل نقطة قابلة للوصول.
+
+## الرخصة
+
+لم تُحدَّد رخصة الكود بعد. اسم بي هيومان وشعارها غير مشمولين بأي رخصة. المصادر في [CREDITS.md](CREDITS.md).
+
+---
+
+## Wesalat Al-Ma'ouneh (The Aid Has Arrived)
+
+A browser 3D driving game for **Be Human**: load the trailer, drive Gaza's streets without wrecking the cargo, and hand each family the right parcel. Depots, distribution points and families are fictional.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open <http://localhost:5173/play/>. Built with TypeScript, Vite and three.js; every model, texture and sound is generated in code. Street geometry © OpenStreetMap contributors (ODbL). The first level is playable; the roadmap is in [PLAN.md](PLAN.md). No code license has been chosen yet, and the Be Human name and logo are not covered by any.

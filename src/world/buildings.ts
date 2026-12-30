@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import { pick, rng, type Rng } from '../core/math';
+import type { MapData, P, Roads } from './roads';
+import { SIGNS, TILE } from './textures';
+
+type RGB = [number, number, number];
+/** يجمع رباعيات بإحداثيات أطلس الواجهات، مقسّمة إلى مربعات للقصّ حسب الكاميرا. */
+class Quads {
+  pos: number[] = []; uv: number[] = []; col: number[] = [];
+  tri(a: number[], b: number[], c: number[], ua: P, ub: P, uc: P, ca: RGB, cb = ca, cc = ca) { this.pos.push(...a, ...b, ...c); this.uv.push(...ua, ...ub, ...uc); this.col.push(...ca, ...cb, ...cc); }
+  /** p1→p0 من اليسار لليمين عند النظر من الخارج */
+  wall(p1: P, p0: P, y0: number, y1: number, tile: number, c: RGB, base = 1, v1 = 1) {
+    const u0 = (tile % 4) / 4 + 0.002, u1 = u0 + 0.246, vt = 1 - Math.floor(tile / 4) / 4 - 0.002, vb = vt - 0.246 * v1;
+    const lo: RGB = [c[0] * base, c[1] * base, c[2] * base];
+    const A = [p1[0], y0, p1[1]], B = [p0[0], y0, p0[1]], C = [p0[0], y1, p0[1]], D = [p1[0], y1, p1[1]];
+    this.tri(A, B, C, [u0, vb], [u1, vb], [u1, vt], lo, lo, c);
+    this.tri(A, C, D, [u0, vb], [u1, vt], [u0, vt], lo, c, c);
+  }
+  flat(poly: P[], y: number, tile: number, c: RGB, up = true) {
+    const pts = poly.map((p) => new THREE.Vector2(p[0], p[1])), f = THREE.ShapeUtils.triangulateShape(pts, []);
+    const u0 = (tile % 4) / 4 + 0.01, v0 = 1 - (Math.floor(tile / 4) + 1) / 4 + 0.01;
+    const [mx, mz] = poly[0]!, w = (p: P): P => [u0 + (Math.abs((p[0] - mx) / 24) % 1) * 0.23, v0 + (Math.abs((p[1] - mz) / 24) % 1) * 0.23];
+    for (const t of f) {
+      const a = poly[t[0]!]!; let b = poly[t[1]!]!, d = poly[t[2]!]!;
+      const cr = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+      if (cr > 0 === up) [b, d] = [d, b];
+      this.tri([a[0], y, a[1]], [b[0], y, b[1]], [d[0], y, d[1]], w(a), w(b), w(d), c);
+    }
+  }
+  box(cx: number, cz: number, ax: P, hx: number, hz: number, y0: number, y1: number, c: RGB, tile = TILE.roof as number) {
+    const n: P = [-ax[1], ax[0]], k = (s: number, t: number): P => [cx + ax[0] * hx * s + n[0] * hz * t, cz + ax[1] * hx * s + n[1] * hz * t];
+    const poly = [k(-1, -1), k(1, -1), k(1, 1), k(-1, 1)];
+    for (let i = 0; i < 4; i++) this.wall(poly[(i + 1) % 4]!, poly[i]!, y0, y1, tile, c);
+    this.flat(poly, y1, tile, c); this.flat(poly, y0, tile, [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55], false);
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+  }
+}
+
+export interface Clear { x: number; z: number; r: number }
+export interface RoofSpot { x: number; y: number; z: number; r: number }
+export interface Buildings { group: THREE.Group; roofs: RoofSpot[]; rubble: { x: number; z: number; s: number }[]; awnings: { x: number; y: number; z: number; h: number; w: number }[]; polys: P[][] }
+
+const TONES: RGB[] = [[1, 0.97, 0.9], [0.93, 0.87, 0.77], [0.86, 0.83, 0.78], [0.97, 0.9, 0.78], [0.8, 0.77, 0.71], [0.95, 0.86, 0.79], [0.88, 0.89, 0.86]];
+const centroid = (p: P[]): P => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
+const area = (p: P[]) => p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]!; return s + q[0] * n[1] - n[0] * q[1]; }, 0) / 2;
+
+export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed: number, facade: THREE.Texture, signTex: THREE.Texture, detail: boolean): Buildings {
+  const r = rng(seed), signQ = new Quads(), chunks = new Map<string, Quads>(), out: Buildings = { group: new THREE.Group(), roofs: [], rubble: [], awnings: [], polys: [] };
+  const chunk = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = new Quads())); return c; };
+  const clearOf = (p: P[]) => !clears.some((c) => p.some((q) => Math.hypot(q[0] - c.x, q[1] - c.z) < c.r) || Math.hypot(centroid(p)[0] - c.x, centroid(p)[1] - c.z) < c.r + 3);
+  const MARGIN = 3.1;
+  for (const b of map.buildings) {
+    const flat = b[1] as number[], levels = b[0] as number;
+    let poly: P[] = [];
+    for (let i = 0; i < flat.length; i += 2) poly.push([flat[i]!, flat[i + 1]!]);
+    const a0 = area(poly);
+    // إبعاد الواجهات عن الرصيف حتى لا يدخل مبنى في الشارع بعد توسيعه
+    for (let pass = 0; pass < 2; pass++) poly = poly.map((p) => {
+      const n = roads.nearest(p[0], p[1]);
+      if (!n || n.d >= MARGIN) return p;
+      const [cx, cz] = centroid(poly), l = Math.hypot(p[0] - n.x, p[1] - n.z);
+      const side: P = l > 0.5 ? [(p[0] - n.x) / l, (p[1] - n.z) / l] : [-n.dz, n.dx];
+      const flip = side[0] * (cx - n.x) + side[1] * (cz - n.z) < 0 ? -1 : 1;
+      return [n.x + side[0] * flip * (n.hw + MARGIN), n.z + side[1] * flip * (n.hw + MARGIN)] as P;
+    });
+    if (area(poly) < Math.max(34, a0 * 0.35) || !clearOf(poly)) continue;
+    // حافة تعبر شارعًا؟ نتخلى عن المبنى
+    if (poly.some((p, i) => { const n = poly[(i + 1) % poly.length]!; for (let t = 0.1; t < 1; t += 0.1) { const m = roads.nearest(p[0] + (n[0] - p[0]) * t, p[1] + (n[1] - p[1]) * t); if (m && m.d < 1.8) return true; } return false; })) continue;
+    building(poly, levels, true);
+  }
+  // حزام مبانٍ بعيدة يملأ الأفق خلف حدود الخريطة
+  const xs = roads.nodes.map((n) => n[0]), zs = roads.nodes.map((n) => n[1]);
+  for (let x = Math.min(...xs) - 170; x < Math.max(...xs) + 170; x += 25) for (let z = Math.min(...zs) - 170; z < Math.max(...zs) + 170; z += 25) {
+    const px = x + r() * 7, pz = z + r() * 7, d = roads.nearest(px, pz, true)!.d;
+    if (d < 128 || d > 235 || r() < 0.2) continue;
+    const a = 0.78 + (r() - 0.5) * 0.2, hx = 7 + r() * 4, hz = 6 + r() * 4, c = Math.cos(a), s = Math.sin(a);
+    if (map.buildings.some((q) => { const f = q[1] as number[]; return Math.hypot(f[0]! - px, f[1]! - pz) < 22; })) continue;
+    building(([[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]] as P[]).map(([u, v]) => [px + u * c - v * s, pz + u * s + v * c]), 0, false);
+  }
+
+  function building(poly: P[], levels: number, near: boolean) {
+    const [cx, cz] = centroid(poly), q = chunk(cx, cz), s = signQ, tone = pick(r, TONES), t: RGB = tone.map((v) => v * (0.92 + r() * 0.1)) as RGB;
+    const road = roads.nearest(cx, cz)!, main = road.d < 22 && (roads.edges[road.edge]!.cls < 2), A = area(poly);
+    let floors = levels || (A < 70 ? 1 + Math.floor(r() * 3) : 2 + Math.floor(r() * (main ? 5 : 4)));
+    if (!near) floors = 2 + Math.floor(r() * 6);
+    out.polys.push(poly);
+    const FH = 3.1, kind = r();
+    if (near && kind < 0.055 && A > 60) { // مبنى مهدوم: كومة ركام وبقايا بلاطات
+      out.rubble.push({ x: cx, z: cz, s: Math.min(2.2, Math.sqrt(A) / 6.5) });
+      const p = poly.map((v) => [cx + (v[0] - cx) * 0.62, cz + (v[1] - cz) * 0.62] as P);
+      slab(p, 1.1, 1.35); return;
+    }
+    const frame = near && kind < 0.17 && floors > 1; // هيكل مكشوف الأعمدة
+    const cutFrom = frame ? (r() < 0.45 ? 0 : 1 + Math.floor(r() * (floors - 1))) : floors;
+    const top = floors * FH;
+    for (let i = 0; i < poly.length; i++) {
+      const p0 = poly[i]!, p1 = poly[(i + 1) % poly.length]!, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      if (L < 0.4) continue;
+      const nx = (p1[1] - p0[1]) / L, nz = -(p1[0] - p0[0]) / L, mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2;
+      const n = near ? roads.nearest(mx + nx * 2, mz + nz * 2) : null;
+      const street = !!n && n.d < 7 && (n.x - mx) * nx + (n.z - mz) * nz > 0.6 * Math.hypot(n.x - mx, n.z - mz);
+      const shops = street && r() < (main ? 0.85 : 0.35);
+      const bays = Math.max(1, Math.round(L / (near ? 3.3 : 6.5))), at = (k: number): P => [p0[0] + ((p1[0] - p0[0]) * k) / bays, p0[1] + ((p1[1] - p0[1]) * k) / bays];
+      const blank = !street && L < 7 && r() < 0.35, colBase = pick(r, [TILE.shutter, TILE.curtain, TILE.twin, TILE.ac] as const);
+      for (let b = 0; b < bays; b++) {
+        const a = at(b), c = at(b + 1), stair = bays > 2 && b === bays >> 1 && !street && r() < 0.5;
+        for (let f = 0; f < floors; f++) {
+          const y0 = f * FH, y1 = y0 + FH;
+          if (f >= cutFrom) { // في الهيكل المكشوف يبقى بعض الجدران فقط
+            if (r() < 0.32) q.wall(c, a, y0, y1 - (r() < 0.4 ? 1.7 : 0.22), r() < 0.3 ? TILE.blockHole : TILE.block, [0.95, 0.93, 0.9], 0.85);
+            continue;
+          }
+          let tile: number = TILE.plain;
+          const k = r();
+          if (f === 0 && shops) tile = k < 0.4 ? TILE.shopA : k < 0.72 ? TILE.shopB : TILE.shopOpen;
+          else if (stair) tile = TILE.lattice;
+          else if (!blank) tile = k < 0.5 ? colBase : k < 0.62 ? TILE.plain : k < 0.7 ? TILE.curtain : k < 0.78 ? TILE.patched : k < 0.84 ? TILE.cracked : k < 0.88 && f > 0 ? TILE.broken : k < 0.93 ? TILE.shutter : TILE.twin;
+          const balcony = near && street && f > 0 && bays > 1 && b % 2 === (i + 1) % 2 && r() < 0.8;
+          if (balcony) tile = TILE.door;
+          q.wall(c, a, y0, y1, tile, t, f === 0 ? 0.68 : 1);
+          if (balcony) {
+            const ax: P = [(c[0] - a[0]) / (L / bays), (c[1] - a[1]) / (L / bays)], bw = L / bays / 2 - 0.12, d = 0.55, ox = (a[0] + c[0]) / 2 + nx * d, oz = (a[1] + c[1]) / 2 + nz * d, w: RGB = [t[0] * 0.98, t[1] * 0.98, t[2] * 0.98];
+            q.box(ox, oz, ax, bw, d, y0 - 0.14, y0 + 0.02, w, TILE.plain);
+            q.box(ox + nx * d, oz + nz * d, ax, bw, 0.05, y0 + 0.02, y0 + 0.95, w, TILE.plain);
+            if (detail) for (const e of [1, -1]) q.box(ox + ax[0] * bw * e, oz + ax[1] * bw * e, [nx, nz], d, 0.05, y0 + 0.02, y0 + 0.95, w, TILE.plain);
+            if (detail && r() < 0.4) { // غسيل منشور
+              const cols: RGB[] = [[0.75, 0.24, 0.2], [0.25, 0.42, 0.62], [0.95, 0.93, 0.88], [0.86, 0.66, 0.24], [0.33, 0.55, 0.42]];
+              for (let e = 0; e < 4; e++) { const u = -bw + 0.35 + e * ((bw * 2 - 0.5) / 4), X = ox + nx * (d + 0.09) + ax[0] * u, Z = oz + nz * (d + 0.09) + ax[1] * u; q.wall([X + ax[0] * 0.42, Z + ax[1] * 0.42], [X, Z], y0 + 0.35 + r() * 0.2, y0 + 1.0, TILE.plain, pick(r, cols)); }
+            }
+          }
+        }
+      }
+      if (shops) for (let b = 0; b + 1 < bays + 0.5; b += 2) {
+        const a = at(b), c = at(Math.min(bays, b + 1.9)), wL = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (wL < 2.4) continue;
+        const off = 0.12, id = Math.floor(r() * SIGNS.length), v1 = 1 - id / 8, y = FH - 0.52;
+        const A3 = [c[0] + nx * off, y, c[1] + nz * off], B3 = [a[0] + nx * off, y, a[1] + nz * off], hgt = 0.74;
+        s.tri(A3, B3, [B3[0]!, y + hgt, B3[2]!], [0, v1 - 0.125], [1, v1 - 0.125], [1, v1], [1, 1, 1]); s.tri(A3, [B3[0]!, y + hgt, B3[2]!], [A3[0]!, y + hgt, A3[2]!], [0, v1 - 0.125], [1, v1], [0, v1], [1, 1, 1]);
+        if (r() < 0.6) out.awnings.push({ x: (a[0] + c[0]) / 2 + nx * 0.75, y: FH - 0.62, z: (a[1] + c[1]) / 2 + nz * 0.75, h: Math.atan2(nx, nz), w: wL });
+      }
+      if (frame) for (let b = 0; b < bays; b++) { const a = at(b); q.box(a[0] - nx * 0.2, a[1] - nz * 0.2, [nx, nz], 0.19, 0.19, cutFrom * FH, top, [0.9, 0.87, 0.82]); }
+      // سترة السطح
+      if (!frame) { const pr = 0.85; q.wall(p1, p0, top, top + pr, TILE.plain, t); q.wall([p0[0] - nx * 0.18, p0[1] - nz * 0.18], [p1[0] - nx * 0.18, p1[1] - nz * 0.18], top, top + pr, TILE.plain, [t[0] * 0.8, t[1] * 0.8, t[2] * 0.8]); q.flat([p0, p1, [p1[0] - nx * 0.18, p1[1] - nz * 0.18], [p0[0] - nx * 0.18, p0[1] - nz * 0.18]], top + pr, TILE.roof, t); }
+    }
+    if (frame) for (let f = Math.max(1, cutFrom); f <= floors; f++) slab(poly, f * FH - 0.24, f * FH);
+    else {
+      q.flat(poly, top + 0.02, TILE.roof, t);
+      if (near) {
+        if (A > 80 && r() < 0.6) { const e = poly[1]!, d = Math.hypot(e[0] - poly[0]![0], e[1] - poly[0]![1]) || 1; q.box(cx, cz, [(e[0] - poly[0]![0]) / d, (e[1] - poly[0]![1]) / d], 1.7, 1.5, top, top + 2.5, t, r() < 0.5 ? TILE.lattice : TILE.plain); }
+        out.roofs.push({ x: cx + (poly[0]![0] - cx) * 0.55, y: top, z: cz + (poly[0]![1] - cz) * 0.55, r: Math.sqrt(A) / 2 });
+      }
+    }
+    function slab(p: P[], y0: number, y1: number) { const c: RGB = [0.92, 0.89, 0.84]; for (let i = 0; i < p.length; i++) q.wall(p[(i + 1) % p.length]!, p[i]!, y0, y1, TILE.roof, c); q.flat(p, y1, TILE.roof, c); q.flat(p, y0, TILE.roof, [0.5, 0.47, 0.43], false); }
+  }
+
+  const mat = new THREE.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: 0.94 }), sm = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75, vertexColors: true });
+  for (const q of chunks.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
+  if (signQ.pos.length) { const m = new THREE.Mesh(signQ.geometry(), sm); m.matrixAutoUpdate = false; out.group.add(m); }
+  return out;
+}
+export type { Rng };
