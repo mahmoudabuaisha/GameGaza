@@ -3,11 +3,13 @@ import { BRAND } from '../config/brand';
 import { cells, type Item } from '../gameplay/cargo';
 import type { ItemKind } from '../data/aid';
 import type { Tier } from '../core/quality';
-import { purge } from '../world/build';
+import { coarse } from '../world/props';
+import { lightShadow, purge } from '../world/build';
 import { label, soft } from '../world/textures';
 import { FONT } from '../world/world';
 import type { Trailer, TrailerId, Vehicle, VehicleId } from '../data/vehicles';
-import { driver, handlebar, shape, type Shape } from './fleet';
+import { driver } from './driver';
+import { handlebar, shape, type Shape } from './fleet';
 import { cellPos, cockpit, DECK, glass, itemGeometry, matte, paint, WHEEL_R, wheelGeometry } from './models';
 import { trailerShape } from './trailers';
 import { hitchPoint, type Body } from './physics';
@@ -17,7 +19,7 @@ const PLAIN = new THREE.MeshBasicMaterial({ color: 0x9aa7a6 });
 /** الشكل المرئي للمركبة والمقطورة والحمولة، منفصل تمامًا عن الفيزياء. */
 export class Rig {
   group = new THREE.Group(); truck = new THREE.Group(); trailer = new THREE.Group();
-  private stacks = new Map<ItemKind, THREE.InstancedMesh>(); private laid: { kind: ItemKind; id: number; m: THREE.Matrix4 }[] = [];
+  private soft = new Map<ItemKind, (m: THREE.Mesh) => void>(); private stacks = new Map<ItemKind, THREE.InstancedMesh>(); private laid: { kind: ItemKind; id: number; m: THREE.Matrix4 }[] = [];
   ghost: THREE.Mesh; grid: THREE.Group; private tank = false;
   private wheels: THREE.InstancedMesh; private spin = 0;
   private outside: THREE.Object3D[] = []; private inside: THREE.Object3D[] = [];
@@ -28,7 +30,7 @@ export class Rig {
   /** مقياس اتساع الخطوة عند الحمار، ويهدأ مع الوقوف. */
   private gait = 0;
   constructor(private s: Vehicle, private t: Trailer, ids: { vehicle: VehicleId; trailer: TrailerId }, who: 'man' | 'woman', tier: Tier) {
-    const S = (this.sh = shape(ids.vehicle)), P = paint(), Mt = matte(), G = glass(), mesh = (g: THREE.BufferGeometry, mat: THREE.Material) => { const q = new THREE.Mesh(g, mat); q.castShadow = q.receiveShadow = true; return q; };
+    const S = (this.sh = shape(ids.vehicle)), P = paint(), Mt = matte(), G = glass(), mesh = (g: THREE.BufferGeometry, mat: THREE.Material) => { const ls = g.attributes.color && g.attributes.position!.count > 3000 ? lightShadow(g, coarse(g, 0.07)) : null, q = new THREE.Mesh(ls?.geometry ?? g, mat); ls?.bind(q); q.castShadow = q.receiveShadow = true; return q; };
     for (const g of S.keep) this.truck.add(mesh(g, S.donkey ? Mt : P)); for (const g of S.hide) { const q = mesh(g, P); this.truck.add(q); this.outside.push(q); }
     if (S.glass) { const gl = new THREE.Mesh(S.glass, G); gl.renderOrder = 5; this.truck.add(gl); this.outside.push(gl); }
     const seat = S.onTrailer ? this.trailer : this.truck, me = mesh(driver(who, BRAND.color), Mt); me.position.set(...S.eye); seat.add(me); this.outside.push(me);
@@ -59,7 +61,7 @@ export class Rig {
     tail.position.set(...ts.tail); tail.rotation.y = Math.PI; this.trailer.add(tail);
     if (ts.side) { const n = this.trailer.children.length; if (ids.trailer === 'cage') { for (const k of [1, -1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.35), tail.material); d.position.set(k * ts.side[0], ts.side[1], -2.9); d.rotation.y = (k * Math.PI) / 2; this.trailer.add(d); } } else sticker(this.trailer, ts.side[0], ts.side[1], -2.9, ts.side[2], ids.trailer === 'insulated' ? BRAND.color : 0xf3f5f0); if (ts.cover && ids.trailer !== 'cage') this.cover.push(...this.trailer.children.slice(n)); }
     this.tank = ids.trailer === 'tank';
-    this.wheels = new THREE.InstancedMesh(wheelGeometry(), Mt, S.wheels.length + 2); this.wheels.castShadow = true; this.wheels.frustumCulled = false;
+    const wl = lightShadow(wheelGeometry(), new THREE.CylinderGeometry(0.36, 0.36, 0.22, 14).rotateZ(Math.PI / 2)); this.wheels = new THREE.InstancedMesh(wl.geometry, Mt, S.wheels.length + 2); wl.bind(this.wheels); this.wheels.castShadow = true; this.wheels.frustumCulled = false;
     const blob = (w: number, l: number, z: number, parent: THREE.Object3D) => { const b = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: soft(1), color: 0x1a130c, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -70 })); b.rotation.x = -Math.PI / 2; b.position.set(0, 0.06, z); b.renderOrder = -4; parent.add(b); };
     blob(...S.blob, this.truck); blob(3.3, 5.4, -2.9, this.trailer);
     // شبكة التحميل
@@ -72,7 +74,7 @@ export class Rig {
     this.group.add(this.truck, this.trailer, this.wheels);
     this.cockpit(false);
   }
-  private geo(k: ItemKind) { let g = this.geos.get(k); if (!g) this.geos.set(k, (g = itemGeometry(k))); return g; }
+  private geo(k: ItemKind) { let g = this.geos.get(k); if (!g) { const q = itemGeometry(k), ls = lightShadow(q, coarse(q, 0.1)); this.geos.set(k, (g = ls.geometry)); this.soft.set(k, ls.bind); } return g; }
   cockpit(on: boolean) { for (const o of this.outside) o.visible = !on; for (const o of this.inside) o.visible = on; }
   /** وقت التحميل يُرفع الشادر أو الصندوق حتى تظهر الأرضية. */
   loading(on: boolean) { for (const c of this.cover) c.visible = !on; this.grid.visible = on && !this.tank; }
@@ -87,7 +89,7 @@ export class Rig {
   private layCargo() {
     const n = new Map<ItemKind, number>(), m = new THREE.Matrix4();
     for (const l of this.laid) {
-      let s = this.stacks.get(l.kind); if (!s) { s = new THREE.InstancedMesh(this.geo(l.kind), this.mat, 24); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; this.stacks.set(l.kind, s); this.trailer.add(s); }
+      let s = this.stacks.get(l.kind); if (!s) { s = new THREE.InstancedMesh(this.geo(l.kind), this.mat, 24); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; this.soft.get(l.kind)!(s); this.stacks.set(l.kind, s); this.trailer.add(s); }
       const i = n.get(l.kind) ?? 0; n.set(l.kind, i + 1); m.copy(l.m); if (this.shake > 0.02) m.elements[13]! += Math.abs(Math.sin(this.spin * 9 + l.id * 2)) * this.shake * 0.09; s.setMatrixAt(i, m);
     }
     for (const [k, s] of this.stacks) { s.count = n.get(k) ?? 0; s.visible = s.count > 0; s.instanceMatrix.needsUpdate = true; s.boundingSphere = null; }

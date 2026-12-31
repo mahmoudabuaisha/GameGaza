@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { BALANCE } from '../config/balance';
 import { BRAND } from '../config/brand';
 import { clamp, damp } from '../core/math';
-import { trafficModel } from '../vehicles/models';
+import { dusty } from '../vehicles/autobody';
+import { trafficModel } from '../vehicles/street';
 import { local, type Body } from '../vehicles/physics';
 import { label } from '../world/textures';
 import { FONT, type World } from '../world/world';
@@ -11,9 +12,9 @@ import { FONT, type World } from '../world/world';
 export class Convoy {
   group = new THREE.Group(); x = 0; z = 0; h = 0; s = 0; v = 0; gap = 0; private cool = 0; private blink = 0; private lights: THREE.Mesh;
   constructor(private w: World, shadows: boolean) {
-    const m = trafficModel('van'), body = new THREE.Mesh(m.body, new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf3f5f0, roughness: 0.45, metalness: 0.1 })), glass = new THREE.Mesh(m.glass, new THREE.MeshStandardMaterial({ color: 0x27343a, roughness: 0.1, metalness: 0.4 })); body.castShadow = shadows; body.receiveShadow = true;
+    const m = trafficModel('van'), body = new THREE.Mesh(m.body, dusty(new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf3f5f0, roughness: 0.4, metalness: 0.1 }))), glass = new THREE.Mesh(m.glass, new THREE.MeshStandardMaterial({ color: 0x27343a, roughness: 0.1, metalness: 0.4 })); body.castShadow = shadows; body.receiveShadow = true;
     const t = label([{ text: BRAND.sign, size: 150 }, { text: 'وصلت المعونة', size: 58 }], 640, 300, BRAND.colorCss, FONT), sm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), sign = (W: number, H: number, x: number, y: number, z: number, ry: number) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(W, H), sm); q.position.set(x, y, z); q.rotation.y = ry; this.group.add(q); };
-    sign(1.45, 0.68, 0, 1.38, -2.225, Math.PI); for (const s of [1, -1]) sign(1.5, 0.5, s * 0.905, 0.84, -0.6, s * Math.PI / 2);
+    sign(1.45, 0.68, 0, 1.38, -2.225, Math.PI); for (const s of [1, -1]) sign(1.5, 0.5, s * 0.903, 0.86, -0.6, s * Math.PI / 2);
     this.lights = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: 0xffa42e, transparent: true })); this.lights.position.set(0, 1.95, -2.1); this.group.add(body, glass, this.lights);
   }
   reset(s: number) { this.s = s; this.v = 0; this.place(1); }

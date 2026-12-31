@@ -20,7 +20,8 @@ import { defineProps, Instancer } from './props';
 import { Path, SHOULDER, type MapData, type P, Roads } from './roads';
 import { skyTexture } from './photos';
 import { facades, label, mud, pothole, puddle, signs, soft, windowsLit } from './textures';
-import { itemGeometry, trafficModel } from '../vehicles/models';
+import { itemGeometry } from '../vehicles/models';
+import { trafficModel } from '../vehicles/street';
 
 export interface StopData { at: P; families: number; name: string; /** الاسم على لافتة العالم، عربي دائمًا */ sign: string; speaker: string }
 export interface LevelData {
@@ -96,7 +97,7 @@ export class World {
 
     // ---- الأدوات والنباتات
     const I = this.props, { m: matte } = defineProps(I), pane = new THREE.MeshStandardMaterial({ color: 0x27343a, roughness: 0.15, metalness: 0.3 });
-    for (const kind of ['sedan', 'van'] as const) { const m = trafficModel(kind); I.define(`p_${kind}`, m.body, matte, 120, 0.2); I.define(`g_${kind}`, m.glass, pane, 120); }
+    for (const kind of ['sedan', 'van'] as const) { const m = trafficModel(kind); I.define(`p_${kind}`, m.body, matte, 120, trafficModel(kind, true, false, true).body); I.define(`g_${kind}`, m.glass, pane, 120); }
     for (const b of built.roofs) {
       if (r() < 0.75) for (let i = 0; i < 1 + Math.floor(r() * 3); i++) I.put('tank', b.x + (i - 1) * 1.25, b.y, b.z + (r() - 0.5), r() * 6, 1, pick(r, [0x23211f, 0x2b5f93, 0xd9d6cc, 0x23211f]));
       if (r() < (this.night ? 0.6 : 0.35) && b.r > 4.5) I.put('solar', b.x + 1, b.y, b.z + 2.6, 0);

@@ -18,7 +18,9 @@ export class Kit {
     if (!q.attributes.normal) q.computeVertexNormals();
     const n = q.attributes.position!.count, c = new Float32Array(n * 3);
     C.set(color);
-    for (let i = 0; i < n; i++) C.toArray(c, i * 3);
+    const ao = q.getAttribute('ao'); // تعتيم الثنيات والزوايا المحسوب مع الشكل
+    for (let i = 0; i < n; i++) { const k = ao ? ao.getX(i) : 1; c[i * 3] = C.r * k; c[i * 3 + 1] = C.g * k; c[i * 3 + 2] = C.b * k; }
+    if (ao) q.deleteAttribute('ao');
     q.setAttribute('color', new THREE.BufferAttribute(c, 3));
     if (this.limbs) q.setAttribute('limb', new THREE.BufferAttribute(new Float32Array(n).fill(at.limb ?? 0), 1));
     this.parts.push(q);
@@ -29,6 +31,11 @@ export class Kit {
   ball(r: number, color: THREE.ColorRepresentation, at: At = {}, w = 10, h = 7) { return this.add(new THREE.SphereGeometry(r, w, h), color, at); }
   rbox(w: number, h: number, d: number, r: number, color: THREE.ColorRepresentation, at: At = {}) {
     return this.add(loft([[-d / 2, 0], [-d / 2 + r, 1], [d / 2 - r, 1], [d / 2, 0]].map(([z, f]) => ({ z: z!, w: w / 2 - (f ? 0 : r), y0: -h / 2 + (f ? 0 : r), y1: h / 2 - (f ? 0 : r), r })), true), color, at);
+  }
+  /** يضم هندسة جاهزة بألوانها. */
+  put(g: THREE.BufferGeometry, at: At = {}) {
+    const q = g.index ? g.toNonIndexed() : g.clone(), s = at.s ?? 1; q.applyMatrix4(M.compose(V.set(...(at.p ?? [0, 0, 0])), Q.setFromEuler(E.set(...(at.r ?? [0, 0, 0]))), typeof s === 'number' ? S.set(s, s, s) : S.set(...s)));
+    this.parts.push(q); return this;
   }
   build() { const g = mergeGeometries(this.parts); g.computeBoundingSphere(); return g; }
 }
@@ -79,4 +86,11 @@ export function purge(root: THREE.Object3D) {
     for (const q of [m.material].flat()) if (q) { for (const v of Object.values(q)) if (v instanceof THREE.Texture && !v.userData.shared) v.dispose(); q.dispose(); }
     if (o instanceof THREE.InstancedMesh || o instanceof THREE.BatchedMesh) o.dispose();
   });
+}
+/** يكمل خصائص الرؤوس الناقصة حتى تُضم الهندستان. */
+function like(g: THREE.BufferGeometry, to: THREE.BufferGeometry) { const n = g.attributes.position!.count; for (const k of Object.keys(g.attributes)) if (!to.attributes[k]) g.deleteAttribute(k); for (const [k, a] of Object.entries(to.attributes)) if (!g.attributes[k]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * a.itemSize), a.itemSize)); return g; }
+/** ظل خفيف بلا استدعاء رسم إضافي: النسخة الخفيفة في أول الهندسة، يرسمها الظل وحده، والعين ترى الكاملة. */
+export function lightShadow(full: THREE.BufferGeometry, low: THREE.BufferGeometry) {
+  const flat = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g), b = flat(full), a = like(flat(low), b), n = a.attributes.position!.count, g = mergeGeometries([a, b]); g.setDrawRange(n, Infinity);
+  return { geometry: g, bind(m: THREE.Mesh) { m.onBeforeShadow = () => g.setDrawRange(0, n); m.onAfterShadow = () => g.setDrawRange(n, Infinity); } };
 }

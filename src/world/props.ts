@@ -32,7 +32,7 @@ export class Instancer {
   group = new THREE.Group();
   private defs = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material; range: number; low: THREE.BufferGeometry | null; all: { m: THREE.Matrix4; x: number; z: number; c: THREE.Color }[] }>();
   private sets: { mesh: THREE.BatchedMesh; list: Entry[] }[] = [];
-  define(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, range = 170, cell = 0) { this.defs.set(name, { geo, mat, range, low: cell ? coarse(geo, cell) : null, all: [] }); }
+  define(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, range = 170, cell: number | THREE.BufferGeometry = 0) { this.defs.set(name, { geo, mat, range, low: typeof cell !== 'number' ? cell : cell ? coarse(geo, cell) : null, all: [] }); }
   put(name: string, x: number, y: number, z: number, h = 0, s: number | [number, number, number] = 1, color: THREE.ColorRepresentation = 0xffffff) {
     const sc = typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s);
     this.defs.get(name)!.all.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h), sc), x, z, c: new THREE.Color(color) });
