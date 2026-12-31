@@ -12,6 +12,7 @@ const { M = '', V = 'pickup', T = '', TAB = '', PTS = '500', TAG = '', W = 'man'
 await p.addInitScript(([q, V, T, PTS, W]) => localStorage.setItem('be-human-aid', JSON.stringify({ version: 3, points: +PTS, stars: window.name === 'fresh' ? {} : { 'rimal-1': q.one }, owned: { vehicles: ['tuktuk', V], trailers: T ? [T] : [] }, pick: { vehicle: V, trailer: T || 'open' }, settings: { quality: q.q, driver: W } })), [{ q: process.env.Q ?? 'high', one }, V, T, PTS, W]);
 const t0 = Date.now(); await p.goto(process.env.URL ?? 'http://localhost:5173/play/?dev');
 await p.waitForFunction(() => window.__aid || document.querySelector('.fatal'), null, { timeout: 120000 }); console.log('ready ms', Date.now() - t0);
+await p.evaluate(() => { if (window.__aid) window.__aid.game.gov.frame = () => {}; }); // العتاد البرمجي بطيء: نثبّت الجودة حتى تظهر اللقطة كما هي
 await p.evaluate(async ([state, sec, extra, M, T, TAB]) => {
   const { game: g, run } = window.__aid; if (M && M !== g.level.id) { await g.open(M); g.toMenu(); } const paper = async () => { await g.toPaper(M || 'rimal-1'); if (T) { g.equip(g.vehicleId, T); g.resetRun(); document.querySelector('#pt').value = T; } };
   if (state === 'book') return g.toBook(); if (state === 'garage') { g.toGarage(); if (TAB) document.querySelector(`[data-a=tab][data-k=${TAB}]`).click(); if (extra) document.querySelector(`[data-a=look][data-k=${extra}]`).click(); return; }

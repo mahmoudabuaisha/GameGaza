@@ -4,8 +4,9 @@ import type { Difficulty } from '../core/save';
 export const BALANCE = {
   zone: { along: 7.5, across: 3.6, speed: 0.6 },
   trust: { nearMiss: -9, crash: -6, wall: -2, correct: 1.5 },
-  supplementaryTrip: 25, // ثوانٍ تُضاف عن كل صنف تالف: رحلة تكميلية تعوّض العائلة
+  supplementaryTrip: { trip: 45, item: 5 }, // ثوانٍ: رحلة واحدة يوصلها حمّودة، ووقت تجهيز كل صنف
   pedestrian: { look: 1.7, reach: 5 },
+  medal: 15, // نقاط كل لمسة كابتن أول مرة
   spillHold: 3.2,
   heatLoss: 0.42, // درجة من 100 كل ثانية في مقطورة مكشوفة
   donkey: { tire: 0.34, rest: 2.2, drink: 45, slow: 35 }, // تعب الحمار نعناع وراحته

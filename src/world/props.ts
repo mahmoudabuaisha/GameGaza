@@ -1,4 +1,4 @@
-import { translucent } from '../core/post';
+import { breeze, translucent } from '../core/post';
 import * as THREE from 'three';
 import { Kit, loft, turned } from './build';
 import { rng } from '../core/math';
@@ -121,9 +121,9 @@ function faceted(g: THREE.BufferGeometry) { const q = g.index ? g.toNonIndexed()
 
 export function defineProps(I: Instancer) {
   const m = weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), { size: 2.2, amount: 0.6, bump: 0.012, dust: 0.3 });
-  const cloth = translucent(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.95, vertexColors: true }), 0.7);
-  const leaf = translucent(new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 }), 0.4, 'vec3(1.1, 1.15, .55)');
-  const palm = translucent(new THREE.MeshStandardMaterial({ map: frondTexture(), alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.85 }), 0.4, 'vec3(1.1, 1.15, .55)');
+  const cloth = breeze(translucent(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.95, vertexColors: true }), 0.7), 0.012, 1.6);
+  const leaf = breeze(translucent(new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 }), 0.4, 'vec3(1.1, 1.15, .55)'), 0.032, 1.8);
+  const palm = breeze(translucent(new THREE.MeshStandardMaterial({ map: frondTexture(), alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.85 }), 0.4, 'vec3(1.1, 1.15, .55)'), 0.06, 5);
   // النخلة
   const tr = new Kit(), prof: [number, number][] = [[0.27, 0]];
   for (let i = 0; i < 17; i++) { const y = 0.1 + i * 0.385, w = 0.2 - i * 0.004; prof.push([w + 0.045, y + 0.3], [w, y + 0.33]); }

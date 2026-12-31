@@ -152,13 +152,13 @@ else if(vK.x>8.5){ float o=(vP.y>1.02?(vP.y-1.02)*.2:0.)+.006; if(f>.5&&ax<o&&vP
     return p;
   }
   remove(p: Person) { const i = this.people.indexOf(p); if (i >= 0) this.people.splice(i, 1); }
-  update(dt: number, cx: number, cz: number, range: number, view: { x: number; z: number; dx: number; dz: number } | null = null) {
+  update(dt: number, cx: number, cz: number, range: number, view: { x: number; z: number; dx: number; dz: number; /** المرايا تحتاج القريبين من الخلف */ all?: boolean } | null = null) {
     const n = new Map<Look, number>(), nl = new Map<Look, number>(); let v = 0, b = 0, c = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), t = new THREE.Vector3();
     for (const p of this.people) {
       p.phase += dt * (p.stride > 0 ? 7.5 : p.pose === 2 ? 5 : 1.2);
       if (!p.visible || Math.hypot(p.x - cx, p.z - cz) > range) continue;
-      if (view && (p.x - view.x) * view.dx + (p.z - view.z) * view.dz < -9) continue; // خلف الكاميرا
+      if (view && (p.x - view.x) * view.dx + (p.z - view.z) * view.dz < (view.all ? -30 : -9)) continue; // خلف الكاميرا
       const eye = view ? Math.hypot(p.x - view.x, p.z - view.z) : 0;
       const far = eye > 12 && this.lows.has(p.look), slot = (far ? this.lows : this.meshes).get(p.look)!, cnt = far ? nl : n, i = cnt.get(p.look) ?? 0;
       if (i >= slot.mesh.instanceMatrix.count) continue;

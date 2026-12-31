@@ -7,6 +7,8 @@ export const DIALOGUE: Record<Cue, readonly string[]> = {
   brake: ['Brake softly! I nearly became a bonnet ornament.', 'Goodness! That stop could wake the whole street.', 'The trailer stopped. I kept going.'],
   crash: ['Bump! Paint we can fix. Everyone\'s fine, that\'s what counts.', 'These aren\'t dodgems, captain!', 'Give them a small sorry on the horn and carry on.', 'The wall was standing still. We went to it.'],
   wall: ['Off the kerb a little, that part is for people.', 'It\'s a wide street. Why are we avoiding it?'],
+  hello: ['Wave back, captain. That\'s our neighbour.', 'See? Gentle driving gets a hello.', 'Hello there! Tea at yours tomorrow.', 'The whole street knows your horn by now.'],
+  startle: ['You made him jump! Slow down by the pavement.', 'Easy, people are walking right beside us.', 'They\'ll remember that one. Gently next time.'],
   person: ['Stop, stop. Let them cross in their own time.', 'After you, sir. It\'s your street.', 'People first, the clock second.', 'See her? We should see people before they see us.'],
   traffic: ['Traffic? That means the town is alive.', 'Let him through. We\'ll get our turn.', 'That tuk-tuk thinks it\'s an aeroplane.', 'Not so much horn. They know there\'s a road.'],
   half: ['Halfway, and the load is still smiling.', 'Half the road behind you, tea ahead of you.', 'Nearly there, captain. A turn or two to go.'],

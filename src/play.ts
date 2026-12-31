@@ -17,7 +17,7 @@ const tick = () => new Promise<void>((r) => { requestAnimationFrame(() => setTim
 
 async function main() {
   applyLang(); document.title = BRAND.game; document.querySelector('#view')!.setAttribute('aria-label', tr('مشهد اللعبة', 'Game scene'));
-  const save = loadSave(), sound = new Sound(); sound.musicOn = save.settings.music; sound.sfxOn = save.settings.sfx; sound.guard();
+  const save = loadSave(), sound = new Sound(); sound.musicOn = save.settings.music; sound.sfxOn = save.settings.sfx; sound.musicVol = save.settings.musicVol; sound.sfxVol = save.settings.sfxVol; sound.guard();
   const ui = new UI(document.querySelector<HTMLElement>('#ui')!, save, sound);
   document.body.dataset.state = 'boot'; document.querySelector('[data-s=boot]')!.classList.add('on');
   const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -31,10 +31,10 @@ async function main() {
       const raw = (await levels[`./data/levels/${id}.json`]!()).default as Omit<LevelData, 'stops'> & { stops: (LevelData['stops'][number] & { nameKey: keyof typeof names.STOPS })[] };
       return { level: { ...raw, stops: raw.stops.map((s) => ({ ...s, name: names.STOPS[s.nameKey], sign: names.SIGNS[s.nameKey] })) }, map: (await maps[`./data/maps/${raw.map}.json`]!()).default as MapData };
     }, save, ui, sound);
-    await game.open(nextMission(save), (p, t) => ui.progress(p, t)); ui.attach(game); await tick(); game.toMenu(); offline(ui);
+    await game.open(nextMission(save), (p, t) => ui.progress(p, t)); ui.attach(game); game.input.sense = save.settings.steer; await tick(); game.toMenu(); offline(ui);
     if (new URLSearchParams(location.search).has('dev')) (await import('./dev/autopilot')).install(game);
     let last = performance.now();
-    const loop = (t: number) => { requestAnimationFrame(loop); const dt = Math.min(0.25, (t - last) / 1000); last = t; if ((window as { __hold?: boolean }).__hold) return; game.frame(dt); };
+    const loop = (t: number) => { requestAnimationFrame(loop); const dt = Math.min(0.25, (t - last) / 1000); last = t; if ((window as { __hold?: boolean }).__hold) return; ui.pad(dt); game.frame(dt); };
     requestAnimationFrame(loop);
   } catch (e) { console.error(e); ui.fatal('load'); }
 }

@@ -80,21 +80,21 @@ export class Roads {
 
   /** أقرب نقطة على الشبكة، مقيسة من حافة الطريق (d سالبة داخل الإسفلت). */
   nearest(x: number, z: number, wide = false): Near | null {
-    let best: Near | null = null;
-    const test = (ei: number, k: number) => {
-      const e = this.edges[ei]!, a = e.pts[k - 1]!, b = e.pts[k]!;
-      const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
-      const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1);
-      const px = a[0] + dx * t, pz = a[1] + dz * t;
-      const d = Math.hypot(x - px, z - pz) - e.hw;
-      if (!best || d < best.d) { const l = Math.sqrt(l2); best = { d, hw: e.hw, x: px, z: pz, dx: dx / l, dz: dz / l, edge: ei }; }
+    const S = (this.segs ??= this.flat()), n = S.length / 7; let at = -1, bd = Infinity, bt = 0;
+    const test = (i: number) => {
+      const o = i * 7, ax = S[o]!, az = S[o + 1]!, dx = S[o + 2]!, dz = S[o + 3]!, l2 = S[o + 4]!, hw = S[o + 5]!, t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), ex = x - ax - dx * t, ez = z - az - dz * t;
+      if (bd < 1e9 && ex * ex + ez * ez > (bd + hw) * (bd + hw)) return; // أبعد من الأقرب: لا داعي للجذر
+      const d = Math.sqrt(ex * ex + ez * ez) - hw; if (d < bd) { bd = d; at = i; bt = t; }
     };
-    if (!wide) {
-      for (const [e, k] of this.grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? []) test(e, k);
-      if (best) return best;
-    }
-    this.edges.forEach((e, ei) => { for (let k = 1; k < e.pts.length; k++) test(ei, k); });
-    return best;
+    if (!wide) { const c = this.grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)); if (c) for (const [e, k] of c) test(this.first[e]! + k - 1); }
+    if (at < 0) for (let i = 0; i < n; i++) test(i);
+    if (at < 0) return null;
+    const o = at * 7, dx = S[o + 2]!, dz = S[o + 3]!, l = Math.sqrt(S[o + 4]!); return { d: bd, hw: S[o + 5]!, x: S[o]! + dx * bt, z: S[o + 1]! + dz * bt, dx: dx / l, dz: dz / l, edge: S[o + 6]! };
+  }
+  /** كل المقاطع في مصفوفة واحدة متراصّة: بداية، ومتجه، وطول مربّع، ونصف عرض، ورقم الشارع. */
+  private segs: Float64Array | null = null; private first: number[] = [];
+  private flat() {
+    const out: number[] = []; this.first = []; this.edges.forEach((e, ei) => { this.first.push(out.length / 7); for (let k = 1; k < e.pts.length; k++) { const a = e.pts[k - 1]!, b = e.pts[k]!, dx = b[0] - a[0], dz = b[1] - a[1]; out.push(a[0], a[1], dx, dz, dx * dx + dz * dz || 1, e.hw, ei); } }); return new Float64Array(out);
   }
 
   /** إزاحة ترجع النقطة إلى المنطقة المسموحة، أو null إذا كانت داخلها. */

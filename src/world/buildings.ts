@@ -88,6 +88,17 @@ const area = (p: P[]) => p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]
 export const castOnly = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
 export function shadowOnly(r: THREE.WebGLRenderer) { const map = r.shadowMap as unknown as { render(...a: unknown[]): void }, base = map.render; map.render = (...a) => { castOnly.visible = true; base.apply(map, a); castOnly.visible = false; }; }
 
+/** هل يدخل المضلّع في الدائرة؟ بالأضلاع لا بالزوايا وحدها، فالمبنى الطويل قد يقطع الساحة وزواياه بعيدة. */
+export function reaches(p: [number, number][], x: number, z: number, r: number) {
+  let hit = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[j]!, b = p[i]!, dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < r) return true;
+    if (a[1] > z !== b[1] > z && x < (dx * (z - a[1])) / dz + a[0]) hit = !hit;
+  }
+  return hit;
+}
+
 export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed: number, facade: THREE.Texture, signTex: THREE.Texture, detail: boolean, th: Theme, reach: (x: number, z: number) => number, lit: THREE.Texture | null = null, dry: (x: number, z: number) => boolean = () => true, sun = new THREE.Vector3(0.5, 0.7, 0.5)): Buildings {
   const tones = PALETTE[th.tones];
   const r = rng(seed), signQ = new Quads(), farQ = new Map<string, Quads>(), chunks = new Map<string, Quads>(), casts = new Map<string, Quads>(), out: Buildings = { group: new THREE.Group(), roofs: [], rubble: [], awnings: [], polys: [], bits: [], material: null! };
@@ -95,7 +106,7 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
   // مجسّم للظل فقط: جدار واحد لكل ضلع بدل مربع لكل شباك
   const castAt = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = casts.get(k); if (!c) casts.set(k, (c = new Quads())); return c; };
   const farAt = (x: number, z: number) => { const k = `${Math.floor(x / 260)},${Math.floor(z / 260)}`; let c = farQ.get(k); if (!c) farQ.set(k, (c = new Quads())); return c; };
-  const clearOf = (p: P[]) => !clears.some((c) => p.some((q) => Math.hypot(q[0] - c.x, q[1] - c.z) < c.r) || Math.hypot(centroid(p)[0] - c.x, centroid(p)[1] - c.z) < c.r + 3);
+  const clearOf = (p: P[]) => !clears.some((c) => reaches(p, c.x, c.z, c.r));
   const MARGIN = 3.1;
   for (const b of map.buildings) {
     const flat = b[1] as number[], levels = b[0] as number;
@@ -137,8 +148,8 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
     const near2 = near && away < 34, hoods = r() < 0.45, railed = r() < 0.55, bandC: RGB = clad === SKIN.stone ? [1.12, 1.06, 0.95] : [1.02, 0.98, 0.9];
     if (near && kind < th.ruin && A > 60) { // مبنى مهدوم: كومة ركام وبقايا بلاطات
       out.rubble.push({ x: cx, z: cz, s: Math.min(2.2, Math.sqrt(A) / 6.5) });
-      const n = 2 + Math.floor(r() * 3), dir = r() * 6.28, lean = 0.07 + r() * 0.17, sink = r() * 6.28;
-      for (let k = 0; k < n; k++) { const z = 0.84 - k * 0.07, ox = Math.cos(sink) * k * 0.5, oz = Math.sin(sink) * k * 0.5, g = lean * (0.5 + k * 0.5), d = dir + (r() - 0.5) * 1.5; q.slab(poly.map((v) => [cx + (v[0] - cx) * z + ox, cz + (v[1] - cz) * z + oz] as P), 0.55 + k * 0.5 + r() * 0.12, Math.cos(d) * g, Math.sin(d) * g, 0.24, [0.88, 0.85, 0.8]); }
+      const n = 2 + Math.floor(r() * 3), dir = r() * 6.28, lean = 0.07 + r() * 0.17, sink = r() * 6.28; const most = 1.9 / Math.max(...poly.map((v) => Math.hypot(v[0] - cx, v[1] - cz))); // أعلى ارتفاع لطرف البلاطة مهما كبر المبنى
+      for (let k = 0; k < n; k++) { const z = 0.84 - k * 0.07, ox = Math.cos(sink) * k * 0.5, oz = Math.sin(sink) * k * 0.5, g = Math.min(lean * (0.5 + k * 0.5), most), d = dir + (r() - 0.5) * 1.5; q.slab(poly.map((v) => [cx + (v[0] - cx) * z + ox, cz + (v[1] - cz) * z + oz] as P), 0.55 + k * 0.5 + r() * 0.12, Math.cos(d) * g, Math.sin(d) * g, 0.24, [0.88, 0.85, 0.8]); }
       sh.flat(poly.map((v) => [cx + (v[0] - cx) * 0.8, cz + (v[1] - cz) * 0.8] as P), 0.6 + n * 0.5, TILE.roof, t);
       if (r() < 0.6) { // زاوية بقيت واقفة
         const i = Math.floor(r() * poly.length), e = poly[i]!, tone2: RGB = pick(r, ROOMS); for (const j of [i - 1, i + 1]) { const o = poly[(j + poly.length) % poly.length]!, L = Math.hypot(o[0] - e[0], o[1] - e[1]), k = Math.min(1, 3.3 / (L || 1)), w: P = [e[0] + (o[0] - e[0]) * k, e[1] + (o[1] - e[1]) * k], h = FH * (1 + Math.floor(r() * 2)); for (let y = 0; y < h; y += FH) { const [a, b] = j < i ? [e, w] : [w, e], top = Math.min(h, y + FH); q.wall(a, b, y, top, r() < 0.5 ? TILE.cracked : TILE.broken, t); q.wall(b, a, y, top, TILE.plain, tone2); } sh.wall(e, w, 0, h, TILE.plain, t); }

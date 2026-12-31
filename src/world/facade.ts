@@ -30,7 +30,7 @@ float fcHash(vec2 p){ p = mod(p, 157.); return fract(sin(dot(p, vec2(41.31, 289.
  if (fin) { fcWall = 0.;
 ${deep ? `  float fdist = distance(vFp, cameraPosition), fD = fcDepth[ftile] * (1. - smoothstep(55., 75., fdist));
   if (fD > .01) { vec3 n = normalize(vec3(vFn.x, 0., vFn.z)), T = cross(vec3(0., 1., 0.), n), V = normalize(vFp - cameraPosition); vec2 S = vec2(3.3, 3.1), a = fR.xy * S, b = fR.zw * S, q = floc * S;
-   vec3 d = vec3(dot(V, T), -V.y, max(1e-3, -dot(V, n))); float tz = fD / d.z, tx = ((d.x > 0. ? b.x : a.x) - q.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x), ty = ((d.y > 0. ? b.y : a.y) - q.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y), t = min(tz, min(tx, ty)); vec3 h = vec3(q, 0.) + d * t;
+   vec3 d = vec3(dot(V, T), -V.y, max(1e-3, -dot(V, n))); float tz = fD / d.z, tx = abs((d.x > 0. ? b.x : a.x) - q.x) / max(abs(d.x), 1e-4), ty = abs((d.y > 0. ? b.y : a.y) - q.y) / max(abs(d.y), 1e-4), t = min(tz, min(tx, ty)); vec3 h = vec3(q, 0.) + d * t;
    if (t == tz) { vec2 l = clamp(h.xy / S, fR.xy + .002, fR.zw - .002); fuv = (fcell + vec2(l.x, 1. - l.y)) / 4.; vec2 e = min(h.xy - a, b - h.xy); fshade = .62 + .38 * smoothstep(0., .22, min(e.x, h.y - a.y)); }
    else { fjamb = vec3(.8, .76, .69) * (t == tx ? .82 : d.y > 0. ? 1. : .5) * (1. - .35 * h.z / fD); if (fcDepth[ftile] > 1.) fjamb *= .62; }
    vec3 L = vec3(dot(fcSun, T), -fcSun.y, dot(fcSun, n)); if (L.z > .02) { vec2 o = h.xy + L.xy * (h.z / L.z); vec2 g = min(o - a, b - o); fshade *= mix(.5, 1., smoothstep(-.015, .025, min(g.x, g.y))); }

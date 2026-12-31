@@ -49,7 +49,7 @@ export class World {
   sites: Site[] = [];
   depot!: { pose: Pose; umKhalil: Person; hamoudeh: Person; layan: Person };
   crossings: Crossing[] = [];
-  walkers: { p: Person; path: Path; s: number; v: number }[] = [];
+  walkers: { p: Person; path: Path; s: number; v: number; /** واقف يتفرّج أو يسلّم */ pause?: number }[] = [];
   sun: THREE.DirectionalLight;
   sky: THREE.Mesh;
   zone: THREE.Group;
@@ -60,7 +60,7 @@ export class World {
   private kids: { p: Person; a: number; r: number; c: P }[] = [];
   private ball: THREE.Mesh;
   private cloths: THREE.Mesh[] = [];
-  private t = 0;
+  t = 0;
 
   constructor(map: MapData, public level: LevelData, tier: Tier) {
     const L = LIGHT[level.timeOfDay], r = rng(level.seed), th = (this.theme = THEMES[level.line]), wet = level.weather === 'rain'; this.night = !!L.night;
@@ -108,7 +108,8 @@ export class World {
     for (const a of built.awnings) I.put('awning', a.x, a.y, a.z, a.h, [a.w * 0.96, 1, 1], pick(r, [0xb5402f, 0x2f7d5f, 0xd9b04a, 0x3f6f9c, 0xd8d0bd]));
     for (const q of built.rubble) { I.put('rubble', q.x, 0, q.z, r() * 6, q.s); I.put('skirt', q.x, 0.05, q.z, r() * 6, q.s * 9.5); }
     const busy = (x: number, z: number, m = 0) => clears.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + m);
-    const inside = (x: number, z: number) => built.polys.some((q) => { let c2 = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i]!, b = q[j]!; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c2 = !c2; } return c2 || Math.hypot(q[0]![0] - x, q[0]![1] - z) < 4; });
+    const boxes = built.polys.map((q) => { const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]); return [Math.min(...xs, xs[0]! - 4), Math.max(...xs, xs[0]! + 4), Math.min(...zs, zs[0]! - 4), Math.max(...zs, zs[0]! + 4)] as const; });
+    const inside = (x: number, z: number) => built.polys.some((q, n) => { const bx = boxes[n]!; if (x < bx[0] || x > bx[1] || z < bx[2] || z > bx[3]) return false; let c2 = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i]!, b = q[j]!; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c2 = !c2; } return c2 || Math.hypot(q[0]![0] - x, q[0]![1] - z) < 4; });
     this.life(r, busy, inside, clears);
     { const kerbs = makeKerbs(this.roads, level.seed, 0.25 + th.ruin * 1.6, wet), covers = makeCovers(this.roads, level.seed); for (const m of [kerbs, covers]) if (m) this.group.add(m); }
     const yard = makeWalls(this.roads, level.seed, th.walls, busy, inside, tier.shadow > 0), walled = new Set(yard.lines.map((q) => `${Math.round(q.x / 3)},${Math.round(q.z / 3)}`)), onWall = (x: number, z: number) => { for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (walled.has(`${Math.round(x / 3) + a},${Math.round(z / 3) + b}`)) return true; return false; }; if (yard.mesh) this.group.add(yard.mesh);
@@ -384,6 +385,7 @@ export class World {
     this.t += dt; for (const m of [this.rain, this.sea, this.smoke, this.motes]) if (m) (m.material as THREE.ShaderMaterial).uniforms.t!.value = this.t;
     for (const w of this.sway) w.o.position.y = w.y + Math.sin(this.t * 0.9 + w.k) * (w.y > 6 ? 0.5 : 0.05);
     for (const w of this.walkers) {
+      if (w.pause && w.pause > 0) { w.pause -= dt; continue; }
       w.s += w.v * dt; if (w.s > w.path.length - 8) w.s = 8;
       const q = w.path.at(w.s), n = this.roads.nearest(q.x, q.z)!, o = n.hw + 1.75;
       const tx = q.x - q.dz * o, tz = q.z + q.dx * o, near = this.roads.nearest(tx, tz);
@@ -394,7 +396,9 @@ export class World {
     if (this.kids[0]) { const k = this.kids[0].p; this.ball.position.set(k.x + Math.sin(k.h) * 0.9, 0.14 + Math.abs(Math.sin(this.t * 4)) * 0.16, k.z + Math.cos(k.h) * 0.9); }
     for (const p of this.crowd.people) if (p.y < 0.2) avoid(p);
     for (const q of [...this.kids, ...this.walkers]) this.around(q.p);
-    this.sun.target.position.set(x, 0, z); this.sun.position.copy(this.sun.userData.dir as THREE.Vector3).multiplyScalar(110).add(this.sun.target.position);
+    { // الظل يتحرك بخطوات بكسل كاملة فلا ترتجف حوافه
+      const c = this.sun.shadow.camera, px = (c.right - c.left) / this.sun.shadow.mapSize.x, d = this.sun.userData.dir as THREE.Vector3, rx = new THREE.Vector3(0, 1, 0).cross(d).normalize(), uy = d.clone().cross(rx), T = new THREE.Vector3(x, 0, z), u = T.dot(rx), v = T.dot(uy), w = T.dot(d); T.copy(rx).multiplyScalar(Math.round(u / px) * px).addScaledVector(uy, Math.round(v / px) * px).addScaledVector(d, w); this.sun.target.position.copy(T); }
+    this.sun.position.copy(this.sun.userData.dir as THREE.Vector3).multiplyScalar(110).add(this.sun.target.position);
     if (this.zone.visible) { const k = 0.5 + 0.5 * Math.sin(this.t * 3); (this.zone.children[1] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.2 + k * 0.16; }
     this.crowd.update(dt, x, z, 85, view);
   }

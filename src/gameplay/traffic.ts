@@ -7,7 +7,7 @@ import { coarse } from '../world/props';
 import { trafficModel, type TrafficKind } from '../vehicles/street';
 import { local, type Body } from '../vehicles/physics';
 
-interface Car { kind: TrafficKind; s: number; dir: 1 | -1; v: number; max: number; off: number; x: number; z: number; h: number; wait: number; color: THREE.Color; len: number; cool: number; yield: number; /** أمتار رجوع باقية لفسح الطريق */ back: number; /** ثوانٍ وجهًا لوجه مع اللاعب */ jam: number }
+interface Car { kind: TrafficKind; s: number; dir: 1 | -1; v: number; max: number; off: number; x: number; z: number; h: number; wait: number; color: THREE.Color; len: number; cool: number; yield: number; /** أمتار رجوع باقية لفسح الطريق */ back: number; /** ثوانٍ وجهًا لوجه مع اللاعب */ jam: number; /** صبر السائق بالثواني قبل الزمور */ calm: number; brake: boolean }
 const LEN: Record<TrafficKind, number> = { sedan: 2.1, van: 2.2, tuktuk: 1.5, cart: 2.4, moving: 2.4 };
 const hubless = (g: THREE.BufferGeometry) => g.setAttribute('hub', new THREE.BufferAttribute(new Float32Array(g.attributes.position!.count * 3), 3));
 /** سير خفيف على خط الرحلة: يلتزم المسرب، ويقف للناس وللاعب. */
@@ -29,7 +29,7 @@ export class Traffic {
   private spawn(s: number, i: number): Car {
     const kind = (this.w.level.moving ? (['moving', 'sedan', 'moving', 'cart', 'moving'] as const) : ['sedan', 'tuktuk', 'moving', 'van', 'cart'] as const)[i % 5]!, dir = kind === 'tuktuk' ? 1 : -1;
     const col = kind === 'cart' || kind === 'moving' ? 0xffffff : kind === 'tuktuk' ? pick(this.r, [0xb5402f, 0x2f6fa3, 0x2f7d5f]) : pick(this.r, [0xe5e1d6, 0xd9b233, 0x9fa5a6, 0x5a2a28, 0x3d566d]);
-    return { kind, s, dir, v: 4, max: kind === 'cart' || kind === 'moving' ? 2.6 : kind === 'tuktuk' ? 5 : 6.5 + this.r() * 2, off: 0, x: 0, z: 0, h: 0, wait: 0, color: new THREE.Color(col), len: LEN[kind], cool: 0, yield: 0, back: 0, jam: 0 };
+    return { kind, s, dir, v: 4, max: kind === 'cart' || kind === 'moving' ? 2.6 : kind === 'tuktuk' ? 5 : 6.5 + this.r() * 2, off: 0, x: 0, z: 0, h: 0, wait: 0, color: new THREE.Color(col), len: LEN[kind], cool: 0, yield: 0, back: 0, jam: 0, calm: 2.5 + this.r() * 7, brake: false };
   }
   reset(s: number) { this.cars.forEach((c, i) => { c.s = s + 60 + i * 55; c.wait = c.back = c.jam = 0; this.place(c, 1); }); }
   private place(c: Car, dt: number) {
@@ -41,6 +41,11 @@ export class Traffic {
     c.x = p.x + p.rx * c.off; c.z = p.z + p.rz * c.off;
     const n = this.w.roads.push(c.x, c.z); if (n) { c.x += n[0]; c.z += n[1]; }
     const h = p.h + (c.dir < 0 ? Math.PI : 0), d = Math.atan2(Math.sin(h - c.h), Math.cos(h - c.h)); c.h += dt >= 1 ? d : clamp(d, -1.6 * dt, 1.6 * dt);
+  }
+  /** زمامير هذه الخطوة، تُفرّغ عند القراءة */ honks: { x: number; z: number; kind: TrafficKind }[] = [];
+  /** زمور اللاعب: من أمامه يسمع ويفسح، وقليل الصبر يرد. */
+  hear(b: Body) {
+    for (const c of this.cars) { const dx = c.x - b.x, dz = c.z - b.z, u = dx * Math.sin(b.h) + dz * Math.cos(b.h); if (u < 0 || u > 22 || Math.abs(dx * Math.cos(b.h) - dz * Math.sin(b.h)) > 5) continue; if (c.yield <= 0) c.yield = 4; if (c.wait > 0.5 && c.jam > 1) c.jam = Math.max(c.jam, 5); if (c.calm < 4 && c.kind !== 'cart') this.honks.push({ x: c.x, z: c.z, kind: c.kind }); }
   }
   /** يرجع سرعة الاصطدام إن حدث، ويدفع اللاعب خارج السيارة. */
   update(dt: number, b: Body, s: number, truck: { front: number; rear: number }, trailer: [number, number][]): number {
@@ -65,6 +70,8 @@ export class Traffic {
         go = 0; c.v = 0; c.wait = 0; const step = Math.min(c.back, 2 * dt); c.back -= step;
         if (!this.w.crowd.people.some((p) => { const u = (p.x - c.x) * f[0] + (p.z - c.z) * f[1]; return u < 0 && u > -c.len - 2.5 && Math.abs((p.x - c.x) * f[1] - (p.z - c.z) * f[0]) < 1.4; })) c.s = clamp(c.s - step * c.dir, 0, L);
       }
+      c.brake = go < c.v - 0.25 || (c.v < 0.4 && c.back <= 0);
+      const near = Math.hypot(c.x - b.x, c.z - b.z) < 13; if (near && c.kind !== 'cart' && c.wait > c.calm && Math.abs(b.v) < 1.5) { c.calm = c.wait + 5 + this.r() * 5; this.honks.push({ x: c.x, z: c.z, kind: c.kind }); }
       c.v = damp(c.v, go, go < c.v ? 5 : 1.2, dt); if (go < 0.3 && c.v < 0.3) { c.v = 0; if (c.back <= 0) c.wait += dt; } else c.wait = 0;
       c.s = clamp(c.s + c.v * c.dir * dt, 0, L); c.cool = Math.max(0, c.cool - dt); this.place(c, dt);
       for (const q of [c.len * 0.5, -c.len * 0.5]) for (const m of mine) {
@@ -74,13 +81,13 @@ export class Traffic {
     });
     return hit;
   }
-  render(view: { x: number; z: number; dx: number; dz: number } | null = null) {
+  render(view: { x: number; z: number; dx: number; dz: number; all?: boolean } | null = null) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), ro = (o: THREE.InstancedMesh) => o.geometry.attributes.iRoll as THREE.InstancedBufferAttribute;
     for (const [k, [a, b, l]] of this.mesh) {
       let n = 0, far = 0;
       for (const c of this.cars) {
         if (c.kind !== k) continue; const dx = view ? c.x - view.x : 0, dz = view ? c.z - view.z : 0, d = Math.hypot(dx, dz);
-        if (view && (dx * view.dx + dz * view.dz < -12 || d > 230)) continue; // خلف الكاميرا أو في الغبار
+        if (view && (dx * view.dx + dz * view.dz < (view.all ? -60 : -12) || d > 230)) continue; // خلف الكاميرا أو في الغبار
         m.compose(new THREE.Vector3(c.x, 0.02, c.z), q.setFromAxisAngle(y, c.h), one); if (d > 28) { l.setMatrixAt(far, m); ro(l).setX(far, c.s * c.dir); l.setColorAt(far++, c.color); } else { a.setMatrixAt(n, m); b.setMatrixAt(n, m); ro(a).setX(n, c.s * c.dir); a.setColorAt(n++, c.color); }
       }
       a.count = b.count = n; l.count = far; ro(a).needsUpdate = ro(l).needsUpdate = true; for (const o of [a, b, l]) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }

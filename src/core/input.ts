@@ -1,11 +1,12 @@
 import { clamp } from './math';
+import { Pad } from './pad';
 import type { DriveInput } from '../vehicles/physics';
 type Btn = 'left' | 'right' | 'gas' | 'brake' | 'reverse' | 'horn';
 /** لوحة مفاتيح ولمس متعدد في حالة واحدة. الأزرار تعمل بالـ code فلا تتأثر بلغة لوحة المفاتيح. */
 export class Input {
   private keys = new Set<string>(); private touch = new Map<number, Btn>();
   onAction: (a: 'camera' | 'pause' | 'reset') => void = () => {};
-  enabled = false; auto: DriveInput | null = null;
+  pad = new Pad(); /** حساسية المقود */ sense = 1; enabled = false; auto: DriveInput | null = null;
   constructor() {
     addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement).matches?.('input,textarea,select')) return;
@@ -32,11 +33,14 @@ export class Input {
     root.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   private is(b: Btn, ...codes: string[]) { return codes.some((c) => this.keys.has(c)) || [...this.touch.values()].includes(b); }
-  get horn() { return this.enabled && this.is('horn', 'KeyH'); }
+  get horn() { return this.enabled && (this.is('horn', 'KeyH') || !!this.pad.state()?.horn); }
+  /** نظرة للخلف ما دام الزر مضغوطًا، ولفّ الكاميرا بالعصا اليمنى */
+  get behind() { return this.enabled && (this.keys.has('KeyB') || !!this.pad.state()?.behind); }
+  get look() { return this.enabled ? this.pad.state()?.look ?? 0 : 0; }
   read(): DriveInput {
     if (this.auto) return this.auto;
     if (!this.enabled) return { steer: 0, gas: 0, brake: 1, reverse: 0 };
-    const n = Number;
-    return { steer: clamp(n(this.is('left', 'ArrowLeft', 'KeyA')) - n(this.is('right', 'ArrowRight', 'KeyD')), -1, 1), gas: n(this.is('gas', 'ArrowUp', 'KeyW')), brake: n(this.is('brake', 'Space')), reverse: n(this.is('reverse', 'ArrowDown', 'KeyS')) };
+    const n = Number, p = this.pad.state();
+    return { steer: clamp((n(this.is('left', 'ArrowLeft', 'KeyA')) - n(this.is('right', 'ArrowRight', 'KeyD')) + (p?.steer ?? 0)) * this.sense, -1, 1), gas: Math.max(n(this.is('gas', 'ArrowUp', 'KeyW')), p?.gas ?? 0), brake: Math.max(n(this.is('brake', 'Space')), p?.brake ?? 0), reverse: Math.max(n(this.is('reverse', 'ArrowDown', 'KeyS')), p?.back ?? 0) };
   }
 }
