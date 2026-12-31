@@ -9,6 +9,9 @@ const need = (ok, m) => { if (!ok) { console.log('✗', m); process.exit(1); } c
 let bytes = 0; const server = createServer(async (q, r) => { let f = new URL(q.url, 'http://x').pathname; if (!f.startsWith(SUB + '/')) { r.writeHead(404).end(); return; } f = decodeURIComponent(f.slice(SUB.length)); if (f.endsWith('/')) f += 'index.html'; try { const d = await readFile(`dist${f}`); bytes += d.length; r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream', 'cache-control': 'max-age=600' }).end(d); } catch { r.writeHead(404).end(); } });
 const LIVE = process.env.URL; if (!LIVE) await new Promise((r) => server.listen(PORT, r));
 const base = LIVE ? LIVE.replace(/\/?$/, '/') : `http://localhost:${PORT}${SUB}/`, b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), c = await b.newContext({ viewport: { width: 844, height: 390 } }), p = await c.newPage(), errs = [];
+p.setDefaultTimeout(60000);
+// الجودة الخفيفة: الفحص للحفظ دون شبكة لا للرسوم، وأجهزة CI ترسم بلا كرت شاشة فيتأخر الانتقال بين الصفحات
+await c.addInitScript(() => { if (!localStorage.getItem('be-human-aid')) localStorage.setItem('be-human-aid', JSON.stringify({ version: 3, stars: {}, settings: { quality: 'low' } })); });
 p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('response', (r) => r.status() >= 400 && errs.push(`${r.status()} ${r.url()}`));
 await p.goto(base); need(await p.locator('h1').isVisible(), 'صفحة التعريف تحت المسار الفرعي');
 await p.goto(`${base}play/?dev`); await p.waitForFunction(() => window.__aid); need(true, 'اللعبة تفتح تحت المسار الفرعي');
