@@ -28,6 +28,6 @@ export const LIGHT: Record<TimeOfDay, Light> = {
   morning: { sun: [-0.62, 0.5, 0.45], sunColor: 0xffe0b0, sun_i: 3.5, skyTop: 0x6f9fc4, skyLow: 0xe9d9bd, fog: 0xdccdb2, fogD: 0.0052, hemi: 0xc9d8e6, ground: 0xb09a78, hemi_i: 1.05, exposure: 0.92 },
   noon: { sun: [0.35, 0.86, 0.36], sunColor: 0xfff1d6, sun_i: 3.7, skyTop: 0x5f97c8, skyLow: 0xe6e0cf, fog: 0xdcd6c4, fogD: 0.0046, hemi: 0xd2e0ea, ground: 0xb8a482, hemi_i: 1.15, exposure: 0.88 },
   sunset: { sun: [-0.86, 0.24, -0.3], sunColor: 0xffa765, sun_i: 3.6, skyTop: 0x566a96, skyLow: 0xf3b684, fog: 0xdba983, fogD: 0.0054, hemi: 0xb9b4cc, ground: 0xa07a5c, hemi_i: 1.0, exposure: 0.95 },
-  night: { sun: [-0.4, 0.66, 0.5], sunColor: 0x9db8ee, sun_i: 1.25, skyTop: 0x0b1530, skyLow: 0x26345a, fog: 0x1c2742, fogD: 0.0068, hemi: 0x5570a8, ground: 0x2e2c38, hemi_i: 1.35, exposure: 1.18, night: true },
+  night: { sun: [-0.4, 0.66, 0.5], sunColor: 0x9db8ee, sun_i: 1.25, skyTop: 0x0b1530, skyLow: 0x26345a, fog: 0x1c2742, fogD: 0.0068, hemi: 0x5570a8, ground: 0x2e2c38, hemi_i: 1.35, exposure: 1.36, night: true },
   overcast: { sun: [0.3, 0.8, 0.4], sunColor: 0xd9e2ea, sun_i: 1.15, skyTop: 0x76838e, skyLow: 0xb9c0c2, fog: 0xa5adb0, fogD: 0.0086, hemi: 0xc3ced6, ground: 0x8a8174, hemi_i: 1.7, exposure: 0.95, cover: 1 },
 };

@@ -36,4 +36,13 @@ async function nogl() {
   const b = await chromium.launch(), p = await page(b); await p.addInitScript(() => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : o.call(this, k, ...a); }; });
   await p.goto(URL_); await p.waitForSelector('.fatal'); ok(/WebGL/.test(await p.innerText('.fatal')) && await p.locator('.fatal .tape').isVisible(), 'دون WebGL: رسالة واضحة وزر إعادة'); ok(!p.errs.length, `لا أخطاء ${p.errs}`); await b.close();
 }
-await Promise.all([keys(), motion(), lost(), nogl()]); console.log(bad ? `${bad} ملاحظات` : '✓ كله سليم'); process.exit(bad ? 1 : 0);
+/** تمريرات الإخراج تعمل على العالية، وإطفاؤها عند الهبوط لا يكسر الصورة. */
+async function look() {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await page(b); await p.addInitScript(() => localStorage.setItem('be-human-aid', JSON.stringify({ version: 3, stars: {}, settings: { quality: 'high' } })));
+  await p.goto(`${URL_}?dev`); await ready(p);
+  const r = await p.evaluate(async () => { const { game: g, run } = window.__aid; window.__hold = true; await g.toPaper('mawasi-3'); g.toLoading(); g.arrange(); g.startDrive(); run(3);
+    const lum = () => { const gl = g.renderer.getContext(), px = new Uint8Array(4 * 64); let n = 0; for (let y = 1; y < 8; y++) { gl.readPixels(0, Math.floor((gl.drawingBufferHeight * y) / 8), 64, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); n += px.reduce((a, c, i) => a + (i % 4 < 3 ? c : 0), 0); } return n / (7 * 64 * 3); };
+    g.frame(0.016); g.frame(0.016); const on = g.stats.post, a = lum(); g.dropPost(); g.frame(0.016); return { on, off: g.stats.post, a, b: lum(), err: g.renderer.getContext().getError() }; });
+  ok(r.on && !r.off && r.err === 0, 'الإخراج يعمل ثم يُطفأ بلا خطأ'); ok(r.a > 4 && r.b > 4, `والصورة ظاهرة في الحالتين (${r.a.toFixed(0)}، ${r.b.toFixed(0)})`); ok(!p.errs.length, `لا أخطاء ${p.errs}`); await b.close();
+}
+await Promise.all([keys(), motion(), lost(), nogl(), look()]); console.log(bad ? `${bad} ملاحظات` : '✓ كله سليم'); process.exit(bad ? 1 : 0);

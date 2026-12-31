@@ -1,3 +1,4 @@
+import { translucent } from '../core/post';
 import * as THREE from 'three';
 import { Kit, turned, loft, type Vec3 } from './build';
 import { weather } from './surface';
@@ -119,7 +120,7 @@ else if(lb>4.5) ang=(lb<5.5?-sw:sw)*.2; else if(lb>2.5){pv=1.36; bool L=lb<3.5; 
 objectNormal=rx(ang)*objectNormal;`)
         .replace('#include <begin_vertex>', `vec3 transformed=position; transformed.y-=pv; transformed=rx(ang)*transformed; transformed.y+=pv; transformed.y+=abs(cos(iAnim.x))*.035*iAnim.y;`);
     };
-    weather(mat, { photo: 'concrete', size: 0.55, amount: 0.38, bump: 0.004, dust: 0.12, local: true });
+    weather(mat, { photo: 'concrete', size: 0.55, amount: 0.38, bump: 0.004, dust: 0.12, local: true }); translucent(mat, 0.22, 'vec3(1.2, .8, .62)');
     for (const look of LOOKS) {
       const full = figure(look, vestColor), n = look === 'abuAbed' || look === 'umKhalil' ? 1 : look.startsWith('crew') ? 6 : cap;
       for (const [g, bag] of [[full, this.meshes], ...(n === cap ? [[coarse(full, 0.075), this.lows]] : [])] as [THREE.BufferGeometry, typeof this.meshes][]) {

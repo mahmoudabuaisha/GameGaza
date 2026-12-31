@@ -24,6 +24,7 @@ vec2 wearUv(){ vec3 n = normalize(vWn); vec2 t = length(n.xz) > .001 ? normalize
  vec2 wuv = wearUv() / ${f(size)}; float wearFine = texture2D(wearMap, wuv).g, wearWide = texture2D(wearMap, wuv * .2127 + .31).g;
  diffuseColor.rgb *= mix(1., clamp(wearFine * 1.42 - .08, .2, 1.25), ${f(amount)}) * mix(1., .62 + wearWide * .56, ${f(amount * 0.8)});
  { float d = smoothstep(1.5, 0., vWp.y + (wearWide - .7) * 1.6) * ${f(dust)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.47, .35, .215), d); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * (.72 + wearFine * .36), .1, 1.);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 ${bump ? `{ float fade = 1. - smoothstep(18., 45., length(vViewPosition)); if (fade > 0.) { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
  vec2 dh = vec2(texture2D(wearMap, wuv + dFdx(wuv)).g - wearFine, texture2D(wearMap, wuv + dFdy(wuv)).g - wearFine) * ${f(bump)} * fade; normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); } }` : ''}`);

@@ -1,3 +1,5 @@
+import { Post } from '../core/post';
+import { makeShaft } from '../world/weather';
 import { lang, t } from '../core/lang';
 import { shadowOnly } from '../world/buildings';
 import * as THREE from 'three';
@@ -60,8 +62,9 @@ export class Game {
   constructor(private canvas: HTMLCanvasElement, private fetchLevel: LoadLevel, readonly save: Save, private ui: UI, readonly sound: Sound) {
     this.tier = chooseTier(save.settings.quality);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.tier.aa, powerPreference: 'high-performance' });
-    const r = this.renderer; shadowOnly(r); r.shadowMap.enabled = this.tier.shadow > 0; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
+    const r = this.renderer; shadowOnly(r); r.shadowMap.enabled = this.tier.shadow > 0; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = false; if (this.tier.post && Post.supported(r)) this.post = new Post(r);
     this.gov = new Governor(matchMedia('(pointer: coarse)').matches ? 27 : 40, (n) => {
+      if (n === 1) { this.dropPost(); return; } n--;
       if (n === 1) { this.tier = { ...this.tier, pixel: 1 }; this.resize(); }
       if (n === 2) { r.shadowMap.enabled = false; this.world.sun.castShadow = false; }
       if (n === 3) { this.tier = { ...this.tier, pixel: 0.75, range: 0.6, mirrors: false }; this.rig.dropMirrors(); this.resize(); }
@@ -73,10 +76,12 @@ export class Game {
     this.picking();
   }
 
+  private post: Post | null = null; private shaft: THREE.Mesh | null = null; private drawn = { calls: 0, triangles: 0 }; private still = matchMedia('(prefers-reduced-motion: reduce)');
+  private dropPost() { if (!this.post) return; this.post.dispose(); this.post = null; Post.arm(this.scene, false); }
   /** يبني عالم مهمة: مرة عند الفتح، ومرة عند كل تبديل، ويحرّر القديم أولًا. */
   async open(id: MissionId, msg?: (p: number, t?: string) => void) {
     msg?.(0.3, t('بنرتّب الشوارع…', 'Laying out the streets…')); const { level, map } = await this.fetchLevel(id); await loadPhotos(level.timeOfDay, level.weather === 'rain'); await pause();
-    if (this.world) { purge(this.traffic.group); if (this.convoy) purge(this.convoy.group); this.convoy = null; if (this.beam) { this.scene.remove(this.beam, this.beam.target); this.beam.dispose(); this.beam = null; } this.world.dispose(); this.env?.dispose(); }
+    if (this.world) { purge(this.traffic.group); if (this.convoy) purge(this.convoy.group); this.convoy = null; if (this.beam) { this.scene.remove(this.beam, this.beam.target); this.beam.dispose(); this.beam = null; } if (this.shaft) { purge(this.shaft); this.scene.remove(this.shaft); this.shaft = null; } this.world.dispose(); this.env?.dispose(); }
     this.level = level; this.q = []; this.leaving = []; this.missed.clear();
     const L = LIGHT[level.timeOfDay], sc = this.scene; this.renderer.toneMappingExposure = L.exposure;
     sc.fog = new THREE.FogExp2(L.fog, L.fogD);
@@ -86,12 +91,12 @@ export class Game {
     this.env = sc.environment = pm.fromScene(es, 0.02, 0.1, 100).texture; sc.environmentIntensity = 0.45; pm.dispose(); for (const o of [...es.children]) purge(o);
     this.traffic = new Traffic(this.world, level.traffic, this.tier.shadow > 0); sc.add(this.traffic.group);
     if (level.convoy) { this.convoy = new Convoy(this.world, this.tier.shadow > 0); this.traffic.guests = [this.convoy]; sc.add(this.convoy.group); }
-    if (L.night) { this.beam = new THREE.SpotLight(0xffe6bd, 420, 58, 0.52, 0.65, 1.35); sc.add(this.beam, this.beam.target); }
+    if (L.night) { this.beam = new THREE.SpotLight(0xffe6bd, 420, 58, 0.52, 0.65, 1.35); sc.add(this.beam, this.beam.target); if (this.tier.detail) { this.shaft = makeShaft(); sc.add(this.shaft); } }
     this.sound.place(THEMES[level.line].hum, level.weather === 'rain', !!L.night);
     this.abu = this.world.crowd.add(rng(3), 'abuAbed', 0, 0); this.abu.scale = 1; this.abu.dye.set(0x7b8a63);
-    if (!this.dust) this.effects();
+    if (!this.dust) this.effects(); (this.dust.material as THREE.MeshBasicMaterial).color.set(L.night ? 0x3b4258 : 0xcdb48c);
     this.equip(this.save.pick.vehicle, this.suited(level)); this.resetRun(); this.showcase();
-    this.frames = 0; this.resize(); this.renderer.compile(sc, this.camera); msg?.(1);
+    this.frames = 0; this.resize(); Post.arm(sc, !!this.post); if (this.post) this.post.compile(sc, this.camera); else this.renderer.compile(sc, this.camera); msg?.(1);
   }
   /** يركّب مركبة ومقطورة، للّعب أو للمعاينة في الكراج. */
   equip(v: VehicleId, t: TrailerId, force = false) {
@@ -376,10 +381,10 @@ export class Game {
   }
 
   // ================= العرض
-  private puff(x: number, z: number, s: number) { const p = this.puffs[this.puffI++ % this.puffs.length]!; Object.assign(p, { x: x + Math.random() - 0.5, y: 0.25, z: z + Math.random() - 0.5, t: 0, s, vx: (Math.random() - 0.5) * 0.7, vz: (Math.random() - 0.5) * 0.7 }); }
+  private puff(x: number, z: number, s: number) { if (this.world.rain) return; const p = this.puffs[this.puffI++ % this.puffs.length]!; Object.assign(p, { x: x + Math.random() - 0.5, y: 0.25, z: z + Math.random() - 0.5, t: 0, s, vx: (Math.random() - 0.5) * 0.7, vz: (Math.random() - 0.5) * 0.7 }); }
   private stepPuffs(dt: number) { for (const p of this.puffs) if (p.t < 2) { p.t += dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 0.45; } }
   resize() {
-    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.tier.pixel)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
+    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.tier.pixel)); this.renderer.setSize(w, h, false); if (this.post) { const d = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.post.size(d.x, d.y); } this.camera.aspect = w / h;
     this.camera.fov = w < h ? 68 : 54; this.camera.clearViewOffset();
     // إزاحة المشهد بعيدًا عن لوحة الواجهة في شاشات التحميل والتوزيع والقائمة
     const port = w < h, f = { loading: port ? [0, 0.265] : [-0.17, 0], serve: port ? [0, 0.22] : [-0.17, 0.02], menu: port ? [0, 0.16] : [-0.17, 0], book: port ? [0, 0] : [-0.2, 0], extra: port ? [0, 0] : [-0.2, 0], garage: port ? [0, 0.27] : [-0.17, 0], paper: port ? [0, 0] : [-0.2, 0], diary: port ? [0, 0] : [-0.2, 0], report: port ? [0, 0] : [-0.2, 0], drive: [0, 0] }[this.state];
@@ -415,14 +420,22 @@ export class Game {
     else if (this.state === 'loading') { const p = local(...hitchPoint(b, this.V), b.th, -5.6, 2.1); this.abu.x = p[0]; this.abu.z = p[1]; this.abu.y = 0; this.abu.h = b.th - 0.7; this.abu.tilt = 0; }
     else { const p = this.siteAt(0.6, 1.7); this.abu.x = p.x; this.abu.z = p.z; this.abu.y = 0; this.abu.tilt = 0; this.abu.pose = 2; this.abu.h = this.q[0] ? Math.atan2(this.q[0].p.x - p.x, this.q[0].p.z - p.z) : 0; }
     this.updateCamera(b, Math.min(dt, 0.1));
-    if (this.world.rain) ((this.world.rain.material as THREE.ShaderMaterial).uniforms.eye!.value as THREE.Vector3).copy(this.camera.position);
-    if (this.beam) { const p = local(b.x, b.z, b.h, this.V.front - 0.1, 0), t = local(b.x, b.z, b.h, this.V.front + 15, b.steer * 4); this.beam.position.set(p[0], 1.05, p[1]); this.beam.target.position.set(t[0], -0.2, t[1]); this.beam.target.updateMatrixWorld(); }
+    for (const m of [this.world.rain, this.world.motes]) if (m) ((m.material as THREE.ShaderMaterial).uniforms.eye!.value as THREE.Vector3).copy(this.camera.position);
+    if (this.beam) { const p = local(b.x, b.z, b.h, this.V.front - 0.1, 0), t = local(b.x, b.z, b.h, this.V.front + 15, b.steer * 4); this.beam.position.set(p[0], 1.05, p[1]); this.beam.target.position.set(t[0], -0.2, t[1]); this.beam.target.updateMatrixWorld(); if (this.shaft) { this.shaft.position.copy(this.beam.position); this.shaft.rotation.set(0.085, b.h + b.steer * 0.27, 0, 'YXZ'); this.shaft.visible = !this.cockpitView; } }
     if (this.frames++ % 8 === 0) { this.seaD = this.world.shore(b.x, b.z); this.sound.ambience(this.seaD); this.world.props.update(this.camera.position.x, this.camera.position.z, this.tier.range); this.world.haze(this.camera.position, LIGHT[this.level.timeOfDay].fogD); }
     this.traffic.render(this.view()); this.drawDust(); this.drawChevrons();
     const inp = this.input.read(); this.sound.engine(b.v, this.state === 'drive' ? Math.max(inp.gas, inp.reverse * 0.6) : 0, b.offroad, this.state === 'drive' && run, dt);
     if (this.cockpitView && this.state === 'drive' && this.tier.mirrors) this.rig.renderMirror(this.renderer, this.scene);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.info.reset(); this.present(dt, run);
     this.ui.frame(this, dt); if (run) this.gov.frame(dt);
+  }
+  /** يرسم المشهد: مباشرة على الأجهزة الخفيفة، أو عبر تمريرات الإخراج. */
+  private present(dt: number, run: boolean) {
+    const r = this.renderer, count = () => { this.drawn = { calls: r.info.render.calls, triangles: r.info.render.triangles }; };
+    if (!this.post) { r.render(this.scene, this.camera); count(); return; }
+    const L = LIGHT[this.level.timeOfDay], rays = { dawn: 0.17, morning: 0.09, noon: 0.1, sunset: 0.2, night: 0, overcast: 0 }[this.level.timeOfDay] * (this.world.rain ? 0 : 1);
+    this.post.scene(this.scene, this.camera); count();
+    this.post.finish(this.camera, { sun: this.world.sun.userData.dir as THREE.Vector3, sunColor: this.world.sun.color, rays: L.night ? 0 : rays, blur: this.state === 'drive' && run && !this.still.matches ? 0.55 : 0, wet: this.world.rain ? 1 : 0, truck: this.rig.truck, trailer: this.rig.trailer, front: this.V.front, back: -3 }, dt);
   }
   private drawDust() { const m = new THREE.Matrix4(), s = new THREE.Vector3(), t = new THREE.Vector3(); this.puffs.forEach((p, i) => { const k = p.t < 2 ? Math.sin((p.t / 2) * Math.PI) * (0.7 + p.t * 1.5) * p.s : 0; m.compose(t.set(p.x, p.y, p.z), this.camera.quaternion, s.setScalar(k)); this.dust.setMatrixAt(i, m); }); this.dust.instanceMatrix.needsUpdate = true; }
   private drawChevrons() {
@@ -442,7 +455,7 @@ export class Game {
   /** اتجاه الكاميرا لاستبعاد من خلفها؛ والمرايا تحتاج الجميع. */
   private view() { if (this.cockpitView && this.tier.mirrors) return null; const e = this.camera.matrixWorld.elements, dx = -e[8]!, dz = -e[10]!, l = Math.hypot(dx, dz) || 1; return { x: e[12]!, z: e[14]!, dx: dx / l, dz: dz / l }; }
   get cars(): { x: number; z: number }[] { return this.convoy ? [...this.traffic.cars, this.convoy] : this.traffic.cars; }
-  get stats() { const i = this.renderer.info.render; return { calls: i.calls, triangles: i.triangles, tier: this.tier.id }; }
+  get stats() { return { ...this.drawn, tier: this.tier.id, post: !!this.post }; }
   get minimap() { return { roads: this.world.roads, nav: this.nav, body: this.body, site: this.site }; }
   /** بعد استيراد حفظ أو تغيير السائق. */
   refreshRig() { this.equip(this.save.pick.vehicle, this.trailerId, true); this.showcase(); }

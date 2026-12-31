@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BALANCE, LIGHT, type TimeOfDay } from '../config/balance';
+import { mirror } from '../core/post';
 import { BRAND } from '../config/brand';
 import { clamp, pick, rng } from '../core/math';
 import { THEMES, type LineId, type Theme } from '../data/lines';
@@ -13,7 +14,7 @@ import { makeGround } from './ground';
 import { purge } from './build';
 import { buildLandmark, type Landmark, type LandmarkType } from './landmarks';
 import { lifeSigns, placeStation, smokePlumes, type LifeKind, type Station } from './life';
-import { makeRain, makeSea } from './weather';
+import { makeMotes, makeRain, makeSea } from './weather';
 import { Crowd, type Person } from './people';
 import { defineProps, Instancer } from './props';
 import { Path, SHOULDER, type MapData, type P, Roads } from './roads';
@@ -50,7 +51,7 @@ export class World {
   sun: THREE.DirectionalLight;
   sky: THREE.Mesh;
   zone: THREE.Group;
-  theme: Theme; night: boolean; rain: THREE.LineSegments | null = null; sea: THREE.Mesh | null = null; coast: P[] = [];
+  theme: Theme; night: boolean; rain: THREE.LineSegments | null = null; sea: THREE.Mesh | null = null; motes: THREE.Points | null = null; coast: P[] = [];
   /** بقع الطين: تُبطئ ولا تكسر */
   muds: { x: number; z: number; r: number }[] = []; private lamp: THREE.PointLight | null = null; private sway: Landmark['sway'] = [];
   /** محطات الحياة اليومية على خط السير، ليعلّق عليها أبو العبد */ stations: Station[] = []; private smoke: THREE.Points | null = null;
@@ -77,7 +78,7 @@ export class World {
     this.sky = makeSky(dir, L.skyTop, L.skyLow, L.fog, L.cover, this.night, skyTexture(level.timeOfDay, wet));
     this.group.add(this.sky);
     if (map.coast) { for (let i = 0; i < map.coast.length; i += 2) this.coast.push([map.coast[i]!, map.coast[i + 1]!]); this.sea = makeSea(this.coast, dir, L.skyTop, L.fog, this.night); this.group.add(this.sea); }
-    if (wet) { this.rain = makeRain(tier.id === 'low' ? 420 : 1100); this.group.add(this.rain); }
+    if (wet) { this.rain = makeRain(tier.id === 'low' ? 420 : 1100); this.group.add(this.rain); } else if (tier.detail) { this.motes = makeMotes(L.night ? 0x6f86b8 : L.sunColor, L.night ? 0.16 : 0.42); this.group.add(this.motes); }
 
     // ---- مواقع خالية من المباني: المخزن والمحطات والمعلم
     const depotPose = this.pose(9), clears: Clear[] = [];
@@ -201,7 +202,7 @@ export class World {
       }
       if (!hg.length) return;
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(hg, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(hu, 2)); pg.computeVertexNormals();
-      const pm = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: wet ? 0.08 : 1, envMapIntensity: wet ? 2.4 : 1, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -60 }));
+      const pm = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: wet ? 0.08 : 1, envMapIntensity: wet ? 2.4 : 1, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -60 })); if (wet) mirror(pm.material, 1);
       pm.receiveShadow = true; pm.renderOrder = -5; pm.frustumCulled = false; this.group.add(pm);
     };
     this.strewMud(level.mud, r, near); strew(level.potholes, false, pothole()); if (level.puddles) strew(level.puddles, true, puddle());
@@ -265,7 +266,7 @@ export class World {
       const w = R * 1.12, l = R * 1.5, v = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([a, b]) => [x + q.rx * a! + q.dx * b!, z + q.rz * a! + q.dz * b!]); for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(v[k]![0]!, 0.035, v[k]![1]!); uv.push(k === 1 || k === 2 ? 1 : 0, k > 1 ? 1 : 0); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: mud(), side: THREE.DoubleSide, transparent: true, depthWrite: false, roughness: 0.8, envMapIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -55 })); m.receiveShadow = true; m.renderOrder = -5.5; m.frustumCulled = false; this.group.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: mud(), color: new THREE.Color(1.7, 1.65, 1.6), side: THREE.DoubleSide, transparent: true, depthWrite: false, roughness: 0.42, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -55 })); m.receiveShadow = true; m.renderOrder = -5.5; m.frustumCulled = false; this.group.add(m);
   }
   private makeLandmark(type: Exclude<LandmarkType, 'garden'>, c: P, R: number, r: () => number) {
     const n = this.roads.nearest(c[0], c[1], true)!, h = Math.atan2(n.x - c[0], n.z - c[1]), cs = Math.cos(h), sn = Math.sin(h), at = (x: number, z: number): P => [c[0] + x * cs + z * sn, c[1] - x * sn + z * cs];
@@ -375,7 +376,7 @@ export class World {
     if (site) { this.zone.position.set(site.pose.x, 0, site.pose.z); this.zone.rotation.y = site.pose.h; this.lamp?.position.set(site.center[0], 4.4, site.center[1]); }
   }
   update(dt: number, x: number, z: number, avoid: (p: Person) => void, view: Parameters<Crowd['update']>[4] = null) {
-    this.t += dt; for (const m of [this.rain, this.sea, this.smoke]) if (m) (m.material as THREE.ShaderMaterial).uniforms.t!.value = this.t;
+    this.t += dt; for (const m of [this.rain, this.sea, this.smoke, this.motes]) if (m) (m.material as THREE.ShaderMaterial).uniforms.t!.value = this.t;
     for (const w of this.sway) w.o.position.y = w.y + Math.sin(this.t * 0.9 + w.k) * (w.y > 6 ? 0.5 : 0.05);
     for (const w of this.walkers) {
       w.s += w.v * dt; if (w.s > w.path.length - 8) w.s = 8;

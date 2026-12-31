@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { P, Roads } from './roads';
 import { asphalt, drift, paving, sand, track } from './textures';
 import { photoTexture } from './photos';
+import { mirror } from '../core/post';
 
 /** شريط بين إزاحتين على جانبي خط، مع وصل زوايا سليم. */
 function ribbon(pts: P[], o0: number, o1: number, pos: number[], uv: number[], world: number, y: number) {
@@ -62,10 +63,26 @@ export function trim(pts: P[], a: number, b: number): P[] {
 /** خشونة مصوّرة للأرض بتكرارها الخاص. */
 function relief(name: string, times: number, k: number): THREE.MeshStandardMaterialParameters { const t = photoTexture(name, false); if (!t) return {}; const q = t.clone(); q.repeat.setScalar(times); q.needsUpdate = true; return { normalMap: q, normalScale: new THREE.Vector2(k, k) }; }
 
+/** تفاوت لا يتكرر: ضجيج واسع يغيّر درجة اللون، وخشونة تتبع الخامة نفسها فيلمع الأسود الناعم أكثر من الحصى. */
+function vary(m: THREE.MeshStandardMaterial, scale: number, gloss: number) {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+float nh(vec2 p){ p = mod(p, 289.); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float nv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(nh(i), nh(i + vec2(1., 0.)), f.x), mix(nh(i + vec2(0., 1.)), nh(i + 1.), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+ float macro = nv(vMapUv * ${scale.toFixed(2)}) * .6 + nv(vMapUv * ${(scale * 3.7).toFixed(2)}) * .4; diffuseColor.rgb *= .84 + macro * .32;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+ roughnessFactor = clamp(roughnessFactor * mix(1., .55 + dot(diffuseColor.rgb, vec3(.33)) * 1.5 + (macro - .5) * .5, ${gloss.toFixed(2)}), .08, 1.);`);
+  };
+  m.customProgramCacheKey = () => `vary${scale},${gloss}`; return m;
+}
+
 export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet = false, rich = true): THREE.Group {
   const g = new THREE.Group();
   const layer = (geom: THREE.BufferGeometry, m: THREE.MeshStandardMaterialParameters, order: number, transparent = false) => {
-    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ roughness: 0.96, depthWrite: order === -10, transparent, polygonOffset: true, polygonOffsetFactor: -(order + 10), polygonOffsetUnits: -(order + 10) * 6, ...m }));
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, depthWrite: order === -10, transparent, polygonOffset: true, polygonOffsetFactor: -(order + 10), polygonOffsetUnits: -(order + 10) * 6, ...m });
+    if (rich && m.map && !transparent) vary(mat, order === -10 ? 0.23 : 0.6, wet ? 0.9 : 0.6); if (wet && order === -8) mirror(mat, 0.62, rich ? '(.12 + .88 * smoothstep(.5, .74, macro))' : '.3');
+    const mesh = new THREE.Mesh(geom, mat);
     mesh.renderOrder = order; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; g.add(mesh);
   };
   const sandTex = sand(texSize), xs = roads.nodes.map((n) => n[0]), zs = roads.nodes.map((n) => n[1]);

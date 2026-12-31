@@ -1,3 +1,4 @@
+import { translucent } from '../core/post';
 import * as THREE from 'three';
 import { rng } from '../core/math';
 import { Kit, loft, turned } from './build';
@@ -81,7 +82,7 @@ export function buildLandmark(type: Exclude<LandmarkType, 'garden'>, R: number, 
     put('rubble', 13, 3.8, 1, 0.55); for (const x of [-4.5, 5.2]) { put('palmTrunk', x, 5.5); put('palmLeaf', x, 5.5); } put('stall', -8, 5, 0); put('umbrella', -8, 5, 0, 1, 0xc23a28);
   } else {
     // ساحة الطائرات الورقية: خيمة صف كبيرة وطائرات ملوّنة فوق الخيام
-    const canvasM = new THREE.MeshStandardMaterial({ color: 0xf4efe2, side: THREE.DoubleSide, roughness: 0.95, ...(night && { emissive: 0xffd9a0, emissiveIntensity: 0.34 }) });
+    const canvasM = translucent(new THREE.MeshStandardMaterial({ color: 0xf4efe2, side: THREE.DoubleSide, roughness: 0.95, ...(night && { emissive: 0xffd9a0, emissiveIntensity: 0.34 }) }), 0.6);
     const v: number[] = [], L = 7, w = 4.2, tri = (...p: number[][]) => p.forEach((q) => v.push(...q)); for (const s of [1, -1]) { tri([-L, 2.2, s * w], [L, 2.2, s * w], [L, 4.6, 0]); tri([-L, 2.2, s * w], [L, 4.6, 0], [-L, 4.6, 0]); tri([-L, 0, s * w * 1.04], [L, 0, s * w * 1.04], [L, 2.2, s * w]); tri([-L, 0, s * w * 1.04], [L, 2.2, s * w], [-L, 2.2, s * w]); } for (const s of [1, -1]) tri([s * L, 0, w], [s * L, 0, -w], [s * L, 2.2, -w], [s * L, 0, w], [s * L, 2.2, -w], [s * L, 2.2, w], [s * L, 2.2, w], [s * L, 2.2, -w], [s * L, 4.6, 0]);
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); tg.computeVertexNormals(); mesh(tg, canvasM, 3, 0, -5);
     const cols = [0xc23a28, 0xe0b04a, 0x2f7d5f, 0x2f6fa3, 0xd9703a, 0x8a4f7d]; for (let i = 0; i < 7; i++) k.box(1.1, 0.75, 0.05, cols[i % 6]!, { p: [-2.2 + i * 1.7, 1.25, -0.66 + 0.02 * i] }); k.box(1.4, 1.9, 0.08, 0x5a4632, { p: [3, 0.95, -0.6] });

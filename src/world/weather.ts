@@ -15,6 +15,29 @@ q=mod(q-eye+vec3(18.,6.,18.),vec3(36.,16.,36.))-vec3(18.,6.,18.)+eye; q.y+=end*.
   });
   const l = new THREE.LineSegments(g, m); l.frustumCulled = false; l.renderOrder = 8; return l;
 }
+/** ذرّات غبار معلّقة في الهواء حول الكاميرا، تلمع باتجاه الشمس. */
+export function makeMotes(color: number, alpha: number) {
+  const r = rng(9), p: number[] = []; for (let i = 0; i < 260; i++) p.push(r() * 26, r() * 7, r() * 26);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, eye: { value: new THREE.Vector3() }, color: { value: new THREE.Color(color) }, alpha: { value: alpha } },
+    vertexShader: `uniform float t; uniform vec3 eye; varying float a; void main(){ vec3 q=position; q.x+=t*.7+sin(t*.6+position.z)*.5; q.z+=t*.25; q.y+=sin(t*.5+position.x*2.)*.4;
+q=mod(q-eye+vec3(13.,2.,13.),vec3(26.,7.,26.))-vec3(13.,2.,13.)+eye; vec4 v=viewMatrix*vec4(q,1.); float d=-v.z; a=smoothstep(1.2,3.,d)*smoothstep(13.,7.,d)*step(.15,q.y); gl_Position=projectionMatrix*v; gl_PointSize=clamp(projectionMatrix[1][1]*9./max(d,.5),1.,7.); }`,
+    fragmentShader: `varying float a; uniform vec3 color; uniform float alpha; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(color,a*alpha*smoothstep(.5,.05,d));
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+}`,
+  });
+  const l = new THREE.Points(g, m); l.frustumCulled = false; l.renderOrder = 7; return l;
+}
+/** ضوء الكشاف وهو يمر بالغبار والمطر: مخروط يتلاشى مع البعد. */
+export function makeShaft() {
+  const g = new THREE.CylinderGeometry(0.32, 3.1, 15, 28, 1, true); g.translate(0, -7.5, 0); g.rotateX(-Math.PI / 2);
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec3 n,v; varying float l; void main(){ l=position.z/15.; n=normalMatrix*normal; vec4 p=modelViewMatrix*vec4(position,1.); v=p.xyz; gl_Position=projectionMatrix*p; }',
+    fragmentShader: 'varying vec3 n,v; varying float l; void main(){ float f=abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.88,.68)*pow(1.-l,1.8)*smoothstep(0.,.08,l)*f*f*.16,1.); }' });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 9; return o;
+}
 /** البحر: شريط من خط الساحل الحقيقي نحو الغرب، بموج خفيف ورغوة عند الحافة. */
 export function makeSea(coast: P[], sun: THREE.Vector3, sky: number, low: number, night: boolean) {
   // نمدّ الطرفين حتى لا ينقطع الماء عند حافة الخريطة
