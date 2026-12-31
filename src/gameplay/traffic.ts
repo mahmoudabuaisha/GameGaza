@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, pick, rng } from '../core/math';
 import type { World } from '../world/world';
+import { coarse } from '../world/props';
 import { trafficModel, type TrafficKind } from '../vehicles/models';
 import { local, type Body } from '../vehicles/physics';
 
@@ -10,13 +11,14 @@ const LEN: Record<TrafficKind, number> = { sedan: 2.1, van: 2.2, tuktuk: 1.5, ca
 export class Traffic {
   group = new THREE.Group(); cars: Car[] = [];
   /** عوائق متحركة أخرى: مركبة القافلة */ guests: { x: number; z: number }[] = [];
-  private mesh = new Map<TrafficKind, [THREE.InstancedMesh, THREE.InstancedMesh]>(); private r;
+  /** جسم وزجاج ونسخة خفيفة بلا ظل للبعيد */ private mesh = new Map<TrafficKind, [THREE.InstancedMesh, THREE.InstancedMesh, THREE.InstancedMesh]>(); private r;
   constructor(private w: World, n: number, shadows: boolean) {
     this.r = rng(w.level.seed + 9);
     for (const k of ['sedan', 'van', 'tuktuk', 'cart'] as const) {
       const m = trafficModel(k), a = new THREE.InstancedMesh(m.body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.08 }), n), b = new THREE.InstancedMesh(m.glass, new THREE.MeshStandardMaterial({ color: 0x27343a, roughness: 0.1, metalness: 0.4 }), n);
-      a.castShadow = shadows; a.receiveShadow = true; a.setColorAt(0, new THREE.Color()); for (const q of [a, b]) { q.frustumCulled = false; q.count = 0; this.group.add(q); }
-      this.mesh.set(k, [a, b]);
+      const l = new THREE.InstancedMesh(coarse(m.body, 0.24), a.material, n); l.setColorAt(0, new THREE.Color());
+      a.castShadow = shadows; a.receiveShadow = true; a.setColorAt(0, new THREE.Color()); for (const q of [a, b, l]) { q.frustumCulled = false; q.count = 0; this.group.add(q); }
+      this.mesh.set(k, [a, b, l]);
     }
     for (let i = 0; i < n; i++) this.cars.push(this.spawn(60 + i * 75, i));
   }
@@ -68,8 +70,16 @@ export class Traffic {
     });
     return hit;
   }
-  render() {
+  render(view: { x: number; z: number; dx: number; dz: number } | null = null) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
-    for (const [k, [a, b]] of this.mesh) { let n = 0; for (const c of this.cars) { if (c.kind !== k) continue; m.compose(new THREE.Vector3(c.x, 0.02, c.z), q.setFromAxisAngle(y, c.h), one); a.setMatrixAt(n, m); b.setMatrixAt(n, m); a.setColorAt(n++, c.color); } a.count = b.count = n; a.visible = b.visible = n > 0; a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true; if (a.instanceColor) a.instanceColor.needsUpdate = true; }
+    for (const [k, [a, b, l]] of this.mesh) {
+      let n = 0, far = 0;
+      for (const c of this.cars) {
+        if (c.kind !== k) continue; const dx = view ? c.x - view.x : 0, dz = view ? c.z - view.z : 0, d = Math.hypot(dx, dz);
+        if (view && (dx * view.dx + dz * view.dz < -12 || d > 230)) continue; // خلف الكاميرا أو في الغبار
+        m.compose(new THREE.Vector3(c.x, 0.02, c.z), q.setFromAxisAngle(y, c.h), one); if (d > 28) { l.setMatrixAt(far, m); l.setColorAt(far++, c.color); } else { a.setMatrixAt(n, m); b.setMatrixAt(n, m); a.setColorAt(n++, c.color); }
+      }
+      a.count = b.count = n; l.count = far; for (const o of [a, b, l]) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    }
   }
 }

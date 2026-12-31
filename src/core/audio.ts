@@ -9,7 +9,7 @@ export class Sound {
   private rpm = 0; private next = 0; private beat = 0; private timer = 0;
   sfxOn = true; musicOn = true; private ducked = false;
   start() {
-    if (this.ctx) { void this.ctx.resume(); return; }
+    if (this.ctx) { this.wake(); return; }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     const c = (this.ctx = new AC()), out = c.createDynamicsCompressor(); out.connect(c.destination);
@@ -28,6 +28,12 @@ export class Sound {
     this.amb = { sea: sea.g, seaF: sea.f, rain: rain.g, rainLo: rainLo.g, crowd: crowd.g, crowdF: crowd.f, crickets: ck };
     this.hornG = c.createGain(); this.hornG.gain.value = 0; for (const h of [392, 494]) { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = h; const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 1500; o.connect(hf); hf.connect(this.hornG); o.start(); } this.hornG.connect(this.sfx);
     this.next = c.currentTime + 0.2; this.apply(); this.timer = window.setInterval(() => this.schedule(), 90);
+  }
+  /** آيفون يوقف الصوت بعد مكالمة أو قفل الشاشة، ولا يعيده إلا من لمسة. */
+  wake = () => { if (this.ctx && this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {}); };
+  guard() {
+    for (const n of ['touchend', 'pointerup', 'keydown'] as const) addEventListener(n, this.wake, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) this.ctx.suspend().catch(() => {}); else this.wake(); });
   }
   private hum = 'city'; private wet = false; private dark = false;
   /** يضبط أجواء الخط؛ البقية تتبع بُعد اللاعب عن البحر. */

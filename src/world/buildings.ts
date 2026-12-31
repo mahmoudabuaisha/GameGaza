@@ -59,10 +59,16 @@ const PALETTE: Record<Theme['tones'], RGB[]> = {
 const centroid = (p: P[]): P => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
 const area = (p: P[]) => p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]!; return s + q[0] * n[1] - n[0] * q[1]; }, 0) / 2;
 
+/** خامة لمجسّمات الظل: مخفية دائمًا، وتظهر لحظة رسم خريطة الظل فقط. */
+export const castOnly = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+export function shadowOnly(r: THREE.WebGLRenderer) { const map = r.shadowMap as unknown as { render(...a: unknown[]): void }, base = map.render; map.render = (...a) => { castOnly.visible = true; base.apply(map, a); castOnly.visible = false; }; }
+
 export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed: number, facade: THREE.Texture, signTex: THREE.Texture, detail: boolean, th: Theme, reach: (x: number, z: number) => number, lit: THREE.Texture | null = null, dry: (x: number, z: number) => boolean = () => true): Buildings {
   const tones = PALETTE[th.tones];
-  const r = rng(seed), signQ = new Quads(), farQ = new Map<string, Quads>(), chunks = new Map<string, Quads>(), out: Buildings = { group: new THREE.Group(), roofs: [], rubble: [], awnings: [], polys: [] };
+  const r = rng(seed), signQ = new Quads(), farQ = new Map<string, Quads>(), chunks = new Map<string, Quads>(), casts = new Map<string, Quads>(), out: Buildings = { group: new THREE.Group(), roofs: [], rubble: [], awnings: [], polys: [] };
   const chunk = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = new Quads())); return c; };
+  // مجسّم للظل فقط: جدار واحد لكل ضلع بدل مربع لكل شباك
+  const castAt = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = casts.get(k); if (!c) casts.set(k, (c = new Quads())); return c; };
   const farAt = (x: number, z: number) => { const k = `${Math.floor(x / 260)},${Math.floor(z / 260)}`; let c = farQ.get(k); if (!c) farQ.set(k, (c = new Quads())); return c; };
   const clearOf = (p: P[]) => !clears.some((c) => p.some((q) => Math.hypot(q[0] - c.x, q[1] - c.z) < c.r) || Math.hypot(centroid(p)[0] - c.x, centroid(p)[1] - c.z) < c.r + 3);
   const MARGIN = 3.1;
@@ -97,7 +103,7 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
 
   function building(poly: P[], levels: number, near: boolean, away: number) {
     const back = away > 42;
-    const [cx, cz] = centroid(poly), q = chunk(cx, cz), s = signQ, tone = pick(r, tones), t: RGB = tone.map((v) => v * (0.92 + r() * 0.1)) as RGB;
+    const [cx, cz] = centroid(poly), q = chunk(cx, cz), sh = castAt(cx, cz), s = signQ, tone = pick(r, tones), t: RGB = tone.map((v) => v * (0.92 + r() * 0.1)) as RGB;
     const road = roads.nearest(cx, cz)!, main = road.d < 22 && (roads.edges[road.edge]!.cls < 2), A = area(poly);
     let floors = levels || (A < 70 ? 1 + Math.floor(r() * Math.min(3, th.floors[1])) : th.floors[0] + Math.floor(r() * (th.floors[1] + (main ? 1 : 0))));
     if (!near) floors = th.floors[0] + Math.floor(r() * (th.floors[1] + 2));
@@ -130,7 +136,7 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
         for (let f = 0; f < floors; f++) {
           const y0 = f * FH, y1 = y0 + FH;
           if (f >= cutFrom) { // في الهيكل المكشوف يبقى بعض الجدران فقط
-            if (r() < 0.32) q.wall(c, a, y0, y1 - (r() < 0.4 ? 1.7 : 0.22), r() < 0.3 ? TILE.blockHole : TILE.block, [0.95, 0.93, 0.9], 0.85);
+            if (r() < 0.32) { const e = y1 - (r() < 0.4 ? 1.7 : 0.22); q.wall(c, a, y0, e, r() < 0.3 ? TILE.blockHole : TILE.block, [0.95, 0.93, 0.9], 0.85); sh.wall(c, a, y0, e, TILE.plain, t); }
             continue;
           }
           let tile: number = TILE.plain;
@@ -143,7 +149,7 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
           q.wall(c, a, y0, y1, tile, t, f === 0 ? 0.68 : 1);
           if (balcony) {
             const ax: P = [(c[0] - a[0]) / (L / bays), (c[1] - a[1]) / (L / bays)], bw = L / bays / 2 - 0.12, d = 0.55, ox = (a[0] + c[0]) / 2 + nx * d, oz = (a[1] + c[1]) / 2 + nz * d, w: RGB = [t[0] * 0.98, t[1] * 0.98, t[2] * 0.98];
-            q.box(ox, oz, ax, bw, d, y0 - 0.14, y0 + 0.02, w, TILE.plain);
+            q.box(ox, oz, ax, bw, d, y0 - 0.14, y0 + 0.02, w, TILE.plain); sh.flat([[ox - ax[0] * bw - nx * d, oz - ax[1] * bw - nz * d], [ox + ax[0] * bw - nx * d, oz + ax[1] * bw - nz * d], [ox + ax[0] * bw + nx * d, oz + ax[1] * bw + nz * d], [ox - ax[0] * bw + nx * d, oz - ax[1] * bw + nz * d]], y0 + 0.02, TILE.plain, w); sh.wall([ox + ax[0] * bw + nx * d, oz + ax[1] * bw + nz * d], [ox - ax[0] * bw + nx * d, oz - ax[1] * bw + nz * d], y0 - 0.14, y0 + 0.95, TILE.plain, w);
             q.box(ox + nx * d, oz + nz * d, ax, bw, 0.05, y0 + 0.02, y0 + 0.95, w, TILE.plain);
             if (detail) for (const e of [1, -1]) q.box(ox + ax[0] * bw * e, oz + ax[1] * bw * e, [nx, nz], d, 0.05, y0 + 0.02, y0 + 0.95, w, TILE.plain);
             if (detail && r() < 0.4) { // غسيل منشور
@@ -161,23 +167,25 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
         s.tri(A3, B3, [B3[0]!, y + hgt, B3[2]!], [0, v1 - 0.125], [1, v1 - 0.125], [1, v1], [1, 1, 1]); s.tri(A3, [B3[0]!, y + hgt, B3[2]!], [A3[0]!, y + hgt, A3[2]!], [0, v1 - 0.125], [1, v1], [0, v1], [1, 1, 1]);
         if (r() < 0.6) out.awnings.push({ x: (a[0] + c[0]) / 2 + nx * 0.75, y: FH - 0.62, z: (a[1] + c[1]) / 2 + nz * 0.75, h: Math.atan2(nx, nz), w: wL });
       }
-      if (frame) for (let b = 0; b < bays; b++) { const a = at(b); q.box(a[0] - nx * 0.2, a[1] - nz * 0.2, [nx, nz], 0.19, 0.19, cutFrom * FH, top, [0.9, 0.87, 0.82]); }
+      if (frame) for (let b = 0; b < bays; b++) { const a = at(b); q.box(a[0] - nx * 0.2, a[1] - nz * 0.2, [nx, nz], 0.19, 0.19, cutFrom * FH, top, [0.9, 0.87, 0.82]); sh.wall([a[0] - 0.19, a[1] - 0.19], [a[0] + 0.19, a[1] + 0.19], cutFrom * FH, top, TILE.plain, t); }
+      if (cutFrom > 0) sh.wall(p1, p0, 0, cutFrom * FH + (frame ? 0 : 0.85), TILE.plain, t);
       // سترة السطح
       if (!frame) { const pr = 0.85; q.wall(p1, p0, top, top + pr, TILE.plain, t); q.wall([p0[0] - nx * 0.18, p0[1] - nz * 0.18], [p1[0] - nx * 0.18, p1[1] - nz * 0.18], top, top + pr, TILE.plain, [t[0] * 0.8, t[1] * 0.8, t[2] * 0.8]); q.flat([p0, p1, [p1[0] - nx * 0.18, p1[1] - nz * 0.18], [p0[0] - nx * 0.18, p0[1] - nz * 0.18]], top + pr, TILE.roof, t); }
     }
     if (frame) for (let f = Math.max(1, cutFrom); f <= floors; f++) slab(poly, f * FH - 0.24, f * FH);
     else {
-      q.flat(poly, top + 0.02, TILE.roof, t);
+      q.flat(poly, top + 0.02, TILE.roof, t); sh.flat(poly, top + 0.02, TILE.roof, t);
       if (near) {
-        if (A > 80 && r() < 0.6) { const e = poly[1]!, d = Math.hypot(e[0] - poly[0]![0], e[1] - poly[0]![1]) || 1; q.box(cx, cz, [(e[0] - poly[0]![0]) / d, (e[1] - poly[0]![1]) / d], 1.7, 1.5, top, top + 2.5, t, r() < 0.5 ? TILE.lattice : TILE.plain); }
+        if (A > 80 && r() < 0.6) { const e = poly[1]!, d = Math.hypot(e[0] - poly[0]![0], e[1] - poly[0]![1]) || 1; const v: P = [(e[0] - poly[0]![0]) / d, (e[1] - poly[0]![1]) / d]; q.box(cx, cz, v, 1.7, 1.5, top, top + 2.5, t, r() < 0.5 ? TILE.lattice : TILE.plain); sh.box(cx, cz, v, 1.7, 1.5, top, top + 2.5, t, TILE.plain); }
         out.roofs.push({ x: cx + (poly[0]![0] - cx) * 0.55, y: top, z: cz + (poly[0]![1] - cz) * 0.55, r: Math.sqrt(A) / 2 });
       }
     }
-    function slab(p: P[], y0: number, y1: number) { const c: RGB = [0.92, 0.89, 0.84]; for (let i = 0; i < p.length; i++) q.wall(p[(i + 1) % p.length]!, p[i]!, y0, y1, TILE.roof, c); q.flat(p, y1, TILE.roof, c); q.flat(p, y0, TILE.roof, [0.5, 0.47, 0.43], false); }
+    function slab(p: P[], y0: number, y1: number) { const c: RGB = [0.92, 0.89, 0.84]; for (let i = 0; i < p.length; i++) q.wall(p[(i + 1) % p.length]!, p[i]!, y0, y1, TILE.roof, c); q.flat(p, y1, TILE.roof, c); sh.flat(p, y1, TILE.roof, c); q.flat(p, y0, TILE.roof, [0.5, 0.47, 0.43], false); }
   }
 
   const mat = new THREE.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: 0.94, ...(lit && { emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: 1.1 }) }), sm = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75, vertexColors: true });
-  for (const q of chunks.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
+  for (const q of chunks.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), mat); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
+  for (const q of casts.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), castOnly); m.castShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   const fm = mat.clone(); fm.map = farWall(facade); if (lit) fm.emissiveMap = farWall(lit);
   for (const q of farQ.values()) { const m = new THREE.Mesh(q.geometry(), fm); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   if (signQ.pos.length) { const m = new THREE.Mesh(signQ.geometry(), sm); m.matrixAutoUpdate = false; out.group.add(m); }

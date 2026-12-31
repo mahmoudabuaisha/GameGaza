@@ -36,7 +36,7 @@ export class Rig {
       for (const [x, z] of [[0.13, 0], [-0.13, 0], [0.12, 0.92], [-0.12, 0.92]] as const) { const l = mesh(S.donkey.leg, Mt); l.position.set(x, 0.74, z); this.legs.push(l); this.truck.add(l); }
       this.head = mesh(S.donkey.head, Mt); this.head.position.set(0, 1.0, 1.02); this.truck.add(this.head);
     }
-    const org = label([{ text: BRAND.org, size: 120 }, { text: 'الفريق الميداني', size: 46 }], 512, 230, 'rgba(0,0,0,0)', FONT);
+    const org = label([{ text: BRAND.sign, size: 120 }, { text: 'الفريق الميداني', size: 46 }], 512, 230, 'rgba(0,0,0,0)', FONT);
     const sticker = (parent: THREE.Object3D, x: number, y: number, z: number, w: number, color: number) => { const m = new THREE.MeshStandardMaterial({ map: org, color, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -3 }); for (const k of [1, -1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.45), m); d.position.set(k * x, y, z); d.rotation.y = (k * Math.PI) / 2; parent.add(d); if (parent === this.truck) this.outside.push(d); } };
     if (S.door) sticker(this.truck, S.door[0], S.door[1], S.door[2], S.door[3], ids.vehicle === 'tuktuk' ? 0xf3f5f0 : BRAND.color);
     this.steering = new THREE.Mesh(S.view === 'open' && ids.vehicle === 'tuktuk' ? handlebar() : cockpit().wheel, Mt); const [ex, ey, ez] = S.eye;
@@ -55,7 +55,7 @@ export class Rig {
     const ts = trailerShape(ids.trailer); this.trailer.add(mesh(ts.body, Mt));
     if (ts.cover) { const m = matte(); m.side = THREE.DoubleSide; const c = mesh(ts.cover, m); this.cover.push(c); this.trailer.add(c); }
     if (S.onTrailer) { const seatK = mesh(new THREE.BoxGeometry(1.1, 0.07, 0.42), new THREE.MeshStandardMaterial({ color: 0x9a7850 })); seatK.position.set(0, 0.92, -0.92); const f = mesh(new THREE.BoxGeometry(0.8, 0.32, 0.06), seatK.material as THREE.Material); f.position.set(0, 0.74, -0.92); this.trailer.add(seatK, f); }
-    const tail = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.27), new THREE.MeshStandardMaterial({ map: label([{ text: BRAND.org, size: 150, color: BRAND.colorCss }], 740, 200, '#f3f5f0', FONT, BRAND.colorCss), roughness: 0.8 }));
+    const tail = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.27), new THREE.MeshStandardMaterial({ map: label([{ text: BRAND.sign, size: 150, color: BRAND.colorCss }], 740, 200, '#f3f5f0', FONT, BRAND.colorCss), roughness: 0.8 }));
     tail.position.set(...ts.tail); tail.rotation.y = Math.PI; this.trailer.add(tail);
     if (ts.side) { const n = this.trailer.children.length; if (ids.trailer === 'cage') { for (const k of [1, -1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.35), tail.material); d.position.set(k * ts.side[0], ts.side[1], -2.9); d.rotation.y = (k * Math.PI) / 2; this.trailer.add(d); } } else sticker(this.trailer, ts.side[0], ts.side[1], -2.9, ts.side[2], ids.trailer === 'insulated' ? BRAND.color : 0xf3f5f0); if (ts.cover && ids.trailer !== 'cage') this.cover.push(...this.trailer.children.slice(n)); }
     this.tank = ids.trailer === 'tank';

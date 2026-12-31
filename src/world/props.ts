@@ -5,7 +5,7 @@ import { crops, glow } from './textures';
 
 interface Entry { id: number; x: number; z: number; range: number; on: boolean; near: number; far: number; low: boolean }
 /** المسافة التي يتحوّل بعدها المجسّم إلى نسخته الخفيفة. */
-const LOD = 26;
+const LOD = 17;
 /** نسخة خفيفة للبعيد: تُدمج الرؤوس المتقاربة في خلايا، وتُحذف المثلثات التي انطوت. */
 export function coarse(g: THREE.BufferGeometry, cell: number) {
   const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position!, n = P.count, cells = new Map<string, [number, number, number, number]>(), keys: string[] = [];
@@ -41,6 +41,10 @@ export class Instancer {
       const mesh = new THREE.BatchedMesh(ds.reduce((n, d) => n + d.all.length, 0), ds.reduce((n, d) => n + d.geo.attributes.position!.count + (d.low?.attributes.position!.count ?? 0), 0), ds.reduce((n, d) => n + (d.geo.index?.count ?? 0) + (d.low?.index?.count ?? 0), 0), mat), list: Entry[] = [];
       for (const d of ds) { const g = mesh.addGeometry(d.geo), far = d.low ? mesh.addGeometry(d.low) : g; for (const a of d.all) { const id = mesh.addInstance(g); mesh.setMatrixAt(id, a.m); mesh.setColorAt(id, a.c); list.push({ id, x: a.x, z: a.z, range: d.range, on: true, near: g, far, low: false }); } }
       mesh.castShadow = shadows && !mat.transparent; mesh.receiveShadow = true; mesh.sortObjects = false; mesh.frustumCulled = false; this.group.add(mesh); this.sets.push({ mesh, list });
+      if (mesh.castShadow && ds.some((d) => d.low)) { // الظل يُرسم من النسخة الخفيفة: لا فرق على الأرض، ونصف المثلثات
+        const swap = (low: boolean) => { for (const e of list) if (e.on && !e.low && e.near !== e.far) mesh.setGeometryIdAt(e.id, low ? e.far : e.near); }, base = mesh.onBeforeShadow;
+        mesh.onBeforeShadow = function (this: THREE.BatchedMesh, ...a: Parameters<typeof base>) { swap(true); base.apply(this, a); }; mesh.onAfterShadow = () => swap(false);
+      }
     }
   }
   update(x: number, z: number, scale: number) {
@@ -110,7 +114,7 @@ export function defineProps(I: Instancer) {
   I.define('palmTrunk', tr.build(), m, 170, 0.3); I.define('palmLeaf', fronds(), palm);
   I.define('treeTrunk', new Kit().cyl(0.09, 0.17, 2.4, 0x7c674e, { p: [0, 1.2, 0] }, 8).cyl(0.05, 0.08, 1.2, 0x7c674e, { p: [0.3, 2.6, 0], r: [0, 0, -0.6] }, 6).cyl(0.05, 0.08, 1.2, 0x7c674e, { p: [-0.25, 2.6, 0.15], r: [0.3, 0, 0.6] }, 6).build(), m);
   I.define('treeLeaf', treeLeaves(), leaf);
-  I.define('rubble', rubble(), m, 170, 0.35);
+  I.define('rubble', rubble(), m);
   // خزانات الأسطح وألواح شمسية وصحون
   I.define('tank', new Kit().add(turned([[0, 0.35], [0.5, 0.35], [0.52, 0.4], [0.52, 0.75], [0.49, 0.78], [0.52, 0.82], [0.52, 1.2], [0.42, 1.36], [0.16, 1.42], [0.15, 1.5], [0, 1.5]], 1, 14), 0xffffff).box(0.9, 0.06, 0.9, 0x8a8478, { p: [0, 0.32, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [0.35, 0.16, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [-0.35, 0.16, 0] }).build(), m, 150, 0.3);
   const sol = new Kit(); for (let i = 0; i < 3; i++) { sol.box(1.0, 0.04, 1.7, 0x1c2b46, { p: [i * 1.06 - 1.06, 0.62, 0], r: [0.5, 0, 0] }); sol.box(1.04, 0.03, 0.03, 0xc9ccd0, { p: [i * 1.06 - 1.06, 0.66, 0.02], r: [0.5, 0, 0] }); } sol.box(0.05, 1.0, 0.05, 0x9a9a96, { p: [1.3, 0.5, -0.6] }).box(0.05, 1.0, 0.05, 0x9a9a96, { p: [-1.3, 0.5, -0.6] });

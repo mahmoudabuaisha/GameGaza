@@ -2,7 +2,7 @@ import type { Save } from '../core/save';
 import type { AidType } from '../data/aid';
 import { BALANCE } from '../config/balance';
 import { LINE_IDS, type LineId } from '../data/lines';
-import { MISSION_IDS, MISSIONS, type MissionId } from '../data/strings.ar';
+import { MISSION_IDS, MISSIONS, type MissionId } from '../data/strings';
 import { fits, TRAILERS, UPGRADE_PRICES, VEHICLES, type TrailerId, type UpgradeId, type Vehicle, type VehicleId } from '../data/vehicles';
 
 /** مهمات الخط الثلاث، دون السريعة. */

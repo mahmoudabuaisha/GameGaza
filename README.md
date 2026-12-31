@@ -4,8 +4,9 @@
 
 > المخزن ونقاط التوزيع والعائلات من خيال اللعبة. لا تستعملها للوصول إلى أي مساعدة فعلية.
 
-**الحالة:** عشرة خطوط من الرمال إلى خيام المواصي، فيها 30 مرحلة و6 مهمات سريعة. الباقي (الإنجليزية، العمل دون إنترنت، النشر) في [PLAN.md](PLAN.md).
+**الحالة:** عشرة خطوط من الرمال إلى خيام المواصي، فيها 30 مرحلة و6 مهمات سريعة. بالعربية والإنجليزية، وتعمل دون إنترنت بعد أول زيارة. الباقي هو النشر، وتفصيله في [PLAN.md](PLAN.md).
 
+![صفحة التعريف](public/hero.jpg)
 ![القيادة](docs/drive.jpg)
 ![التوزيع](docs/serve.jpg)
 ![طرود العيد](docs/festive.jpg)
@@ -29,6 +30,9 @@ npm run dev
 | `npm run test` | اختبارات الفيزياء والحمولة والنقاط والحفظ والمراحل |
 | `npm run e2e` | يلعب المرحلة الأولى من الواجهة، ويفحص الكراج والحفظ (بعد `build`) |
 | `npm run e2e:lines` | يكمل المهمات الـ36 آليًا. `PART=1/4` يشغّل ربعها |
+| `npm run e2e:ui` | كل الشاشات وصفحة التعريف باللغتين: القص والتداخل وحجم أهداف اللمس وaxe، ثم لوحة المفاتيح وفقدان WebGL (مع `npm run dev`) |
+| `npm run e2e:offline` | يفتح نسخة البناء تحت مسار فرعي، ثم يطفئ الخادم ويلعب مهمة (بعد `build`) |
+| `npm run shots` | يعيد تصوير لقطات صفحة التعريف (مع `npm run dev`) |
 | `npm run plan -- shati` | يختار مواقع المخزن والمحطات لمراحل خط ويكتب ملفاتها |
 | `npm run map -- shati` | يستخرج خريطة الخط من OpenStreetMap حول مسارات مراحله |
 
@@ -51,14 +55,14 @@ src/vehicles  الفيزياء والنماذج
 src/gameplay  المهمة، الحمولة، التوزيع، السير، النقاط
 src/data      المراحل والخرائط والحوار والأصناف
 src/ui        الشاشات والأنماط
-tools         استخراج OpenStreetMap
+tools         استخراج OpenStreetMap، الأيقونات، اللقطات، قالب sw.js
 ```
 
 ## إضافة مرحلة
 
 1. أضف وصف المرحلة في `tools/levels.mjs` ثم `npm run plan -- <خط>`، أو اكتب `src/data/levels/<id>.json` بيدك على نمط `shati-1.json`. الإحداثيات بالمتر من `origin` الخريطة: x شرق، z جنوب.
 2. لمنطقة جديدة أضف حدودها في `MAPS` داخل `tools/osm.mjs`، وطابعها في `src/data/lines.ts`، ثم شغّل `npm run map -- <خط>`.
-3. أضف عنوان المهمة وأسماء المحطات (خيالية) في `src/data/strings.ar.ts`. نوع المعونة `aid` والمقطورة المعارة `trailer` من `aid.ts` و`vehicles.ts`.
+3. أضف عنوان المهمة وأسماء المحطات (خيالية) في `src/data/strings.ar.ts` و`strings.en.ts`؛ الاختبارات ترفض أي نص بلا ترجمة. نوع المعونة `aid` والمقطورة المعارة `trailer` من `aid.ts` و`vehicles.ts`.
 4. شغّل `npm run test`: يتأكد أن المسار ممكن وأن كل نقطة قابلة للوصول.
 
 ## الرخصة
@@ -67,7 +71,7 @@ tools         استخراج OpenStreetMap
 
 ---
 
-## Wesalat Al-Ma'ouneh (The Aid Has Arrived)
+## The Aid Has Arrived (وصلت المعونة)
 
 A browser 3D driving game for **Be Human**: load the trailer, drive Gaza's streets without wrecking the cargo, and hand each family the right parcel. Depots, distribution points and families are fictional.
 
@@ -76,4 +80,4 @@ npm install
 npm run dev
 ```
 
-Then open <http://localhost:5173/play/>. Built with TypeScript, Vite and three.js; every model, texture and sound is generated in code. Street geometry © OpenStreetMap contributors (ODbL). Ten lines from Rimal to the Mawasi tents are playable: 30 levels and 6 quick missions, with rain, night, mud, closed roads and convoys. The roadmap is in [PLAN.md](PLAN.md). No code license has been chosen yet, and the Be Human name and logo are not covered by any.
+Then open <http://localhost:5173/play/>. Built with TypeScript, Vite and three.js; every model, texture and sound is generated in code. Street geometry © OpenStreetMap contributors (ODbL). Ten lines from Rimal to the Mawasi tents are playable: 30 levels and 6 quick missions, with rain, night, mud, closed roads and convoys. The interface is in Arabic and English, and the game is an installable PWA that works offline after the first visit. The roadmap is in [PLAN.md](PLAN.md). No code license has been chosen yet, and the Be Human name and logo are not covered by any.

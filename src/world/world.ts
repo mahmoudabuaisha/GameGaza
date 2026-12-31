@@ -19,7 +19,7 @@ import { Path, SHOULDER, type MapData, type P, Roads } from './roads';
 import { facades, label, mud, pothole, puddle, signs, soft, windowsLit } from './textures';
 import { itemGeometry, trafficModel } from '../vehicles/models';
 
-export interface StopData { at: P; families: number; name: string; speaker: string }
+export interface StopData { at: P; families: number; name: string; /** الاسم على لافتة العالم، عربي دائمًا */ sign: string; speaker: string }
 export interface LevelData {
   id: string; line: LineId; map: string; timeOfDay: TimeOfDay; aid: AidType; vehicle: VehicleId; trailer: TrailerId; quick: boolean; festive: boolean; families: number; parTime: number; seed: number;
   cargo: Partial<Record<ItemKind, number>>; depot: P; landmark: { type: LandmarkType; at: P; radius: number }; weather: 'clear' | 'rain'; mud: number; convoy: boolean; closed: P[];
@@ -87,6 +87,7 @@ export class World {
 
     this.group.add(makeGround(this.roads, tier.texture, th.sand, wet));
     const built = makeBuildings(map, this.roads, clears, level.seed, facades(tier.texture * 2), signs(FONT), tier.detail, th, (x, z) => this.path.project(x, z).d, this.night ? windowsLit(tier.texture) : null, (x, z) => this.shore(x, z) > 12);
+    this.blocks = built.group;
     this.group.add(built.group);
 
     // ---- الأدوات والنباتات
@@ -163,7 +164,7 @@ export class World {
     }
 
     // ---- الناس
-    const vest = label([{ text: BRAND.org, size: 92 }, { text: BRAND.orgEn, size: 40 }], 384, 170, BRAND.colorCss, FONT);
+    const vest = label([{ text: BRAND.sign, size: 92 }, { text: BRAND.orgEn, size: 40 }], 384, 170, BRAND.colorCss, FONT);
     const box = itemGeometry('basket');
     this.crowd = new Crowd(BRAND.color, vest, box, tier.people, tier.shadow > 0);
     this.crowd.people.push(...this.pending);
@@ -173,7 +174,7 @@ export class World {
     // ---- المخزن (موقع خيالي)
     this.depot = this.makeDepot(depotPose, dc, r);
     // ---- نقاط التوزيع (خيالية)
-    stopPoses.forEach((p, i) => this.sites.push(this.makeSite(p, stopS[i]! - 6, center(p, 6.6), level.stops[i]!.name, r)));
+    stopPoses.forEach((p, i) => this.sites.push(this.makeSite(p, stopS[i]! - 6, center(p, 6.6), level.stops[i]!.sign, r)));
 
     // ---- الحفر
     const near = (s: number) => stopS.some((q) => Math.abs(q - 6 - s) < 18);
@@ -279,7 +280,7 @@ export class World {
     const roof = new THREE.PlaneGeometry(17, 10.4, 68, 1); roof.rotateX(-Math.PI / 2); const rp = roof.attributes.position!; for (let i = 0; i < rp.count; i++) rp.setY(i, 4.75 - rp.getZ(i) * 0.05 + Math.sin(i % 69 * 1.57) * 0.05);
     roof.computeVertexNormals(); const rm = new THREE.Mesh(roof, new THREE.MeshStandardMaterial({ color: 0x93a09f, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide })); rm.castShadow = true; rm.position.z = -0.75; g.add(rm);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ color: 0xa79d8d, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.05, 3); floor.receiveShadow = true; g.add(floor);
-    const s = this.board(7.6, 1.35, [{ text: `مخزن ${BRAND.org}`, size: 104 }], BRAND.colorCss, '#f3f5f0'); s.position.set(0, 4.85, 4.75); g.add(s);
+    const s = this.board(7.6, 1.35, [{ text: `مخزن ${BRAND.sign}`, size: 104 }], BRAND.colorCss, '#f3f5f0'); s.position.set(0, 4.85, 4.75); g.add(s);
     if (this.level.festive) { this.lanterns(g, [-8, 4.3, 5], [0, 4.1, 5.2], 12); this.lanterns(g, [0, 4.1, 5.2], [8, 4.3, 5], 12); }
     this.group.add(g); g.updateMatrixWorld(true);
     const put = (n: string, x: number, y: number, z: number, h = 0, k = 1, col?: number) => { const v = g.localToWorld(new THREE.Vector3(x, y, z)); this.props.put(n, v.x, v.y, v.z, h + g.rotation.y, k, col); };
@@ -328,6 +329,9 @@ export class World {
     purge(this.group);
     this.sun.shadow.map?.dispose();
   }
+  private blocks!: THREE.Group;
+  /** كتل المباني التي ابتلعها الغبار تمامًا لا تُرسم. */
+  haze(eye: THREE.Vector3, fog: number) { const R = 2.15 / fog; for (const o of this.blocks.children) { const b = (o as THREE.Mesh).geometry.boundingSphere!; o.visible = b.center.distanceTo(eye) - b.radius < R; } }
   setZone(site: Site | null) {
     this.zone.visible = !!site;
     if (site) { this.zone.position.set(site.pose.x, 0, site.pose.z); this.zone.rotation.y = site.pose.h; this.lamp?.position.set(site.center[0], 4.4, site.center[1]); }

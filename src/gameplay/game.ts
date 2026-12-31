@@ -1,3 +1,5 @@
+import { lang, t } from '../core/lang';
+import { shadowOnly } from '../world/buildings';
 import * as THREE from 'three';
 import { BALANCE, DIFFICULTY, LIGHT } from '../config/balance';
 import type { Sound } from '../core/audio';
@@ -6,9 +8,9 @@ import { clamp, damp, lerp, rng, wrap } from '../core/math';
 import { chooseTier, Governor, type Tier } from '../core/quality';
 import { writeSave, type Save } from '../core/save';
 import { AID, ITEMS, type ItemKind, type Rule } from '../data/aid';
-import { DIALOGUE, type Cue, type Speaker } from '../data/dialogue.ar';
+import { DIALOGUE, type Cue, type Speaker } from '../data/dialogue';
 import { LINE_IDS, THEMES } from '../data/lines';
-import type { MissionId } from '../data/strings.ar';
+import type { MissionId } from '../data/strings';
 import { care, crewPace, TRAILERS, tuned, VEHICLES, type Trailer, type TrailerId, type Vehicle, type VehicleId } from '../data/vehicles';
 import type { UI } from '../ui/ui';
 import { hitchPoint, hitPotholes, local, newBody, STEP, stepBody, trailerAxle, type Body, type Load } from '../vehicles/physics';
@@ -57,7 +59,7 @@ export class Game {
   constructor(private canvas: HTMLCanvasElement, private fetchLevel: LoadLevel, readonly save: Save, private ui: UI, readonly sound: Sound) {
     this.tier = chooseTier(save.settings.quality);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.tier.aa, powerPreference: 'high-performance' });
-    const r = this.renderer; r.shadowMap.enabled = this.tier.shadow > 0; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
+    const r = this.renderer; shadowOnly(r); r.shadowMap.enabled = this.tier.shadow > 0; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
     this.gov = new Governor(matchMedia('(pointer: coarse)').matches ? 27 : 40, (n) => {
       if (n === 1) { this.tier = { ...this.tier, pixel: 1 }; this.resize(); }
       if (n === 2) { r.shadowMap.enabled = false; this.world.sun.castShadow = false; }
@@ -72,12 +74,12 @@ export class Game {
 
   /** يبني عالم مهمة: مرة عند الفتح، ومرة عند كل تبديل، ويحرّر القديم أولًا. */
   async open(id: MissionId, msg?: (p: number, t?: string) => void) {
-    msg?.(0.3, 'بنرتّب الشوارع…'); const { level, map } = await this.fetchLevel(id); await pause();
+    msg?.(0.3, t('بنرتّب الشوارع…', 'Laying out the streets…')); const { level, map } = await this.fetchLevel(id); await pause();
     if (this.world) { purge(this.traffic.group); if (this.convoy) purge(this.convoy.group); this.convoy = null; if (this.beam) { this.scene.remove(this.beam, this.beam.target); this.beam.dispose(); this.beam = null; } this.world.dispose(); this.env?.dispose(); }
     this.level = level; this.q = []; this.leaving = []; this.missed.clear();
     const L = LIGHT[level.timeOfDay], sc = this.scene; this.renderer.toneMappingExposure = L.exposure;
     sc.fog = new THREE.FogExp2(L.fog, L.fogD);
-    this.world = new World(map, level, this.tier); sc.add(this.world.group); msg?.(0.7, 'بنشغّل الموتور…'); await pause();
+    this.world = new World(map, level, this.tier); sc.add(this.world.group); msg?.(0.7, t('بنشغّل الموتور…', 'Starting the engine…')); await pause();
     const pm = new THREE.PMREMGenerator(this.renderer), es = new THREE.Scene(); es.add(makeSky(this.world.sun.userData.dir as THREE.Vector3, L.skyTop, L.skyLow, L.fog, L.cover, L.night));
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(50, 24), new THREE.MeshBasicMaterial({ color: L.night ? 0x1a1c26 : 0x9c8767 })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -3; es.add(gnd);
     this.env = sc.environment = pm.fromScene(es, 0.02, 0.1, 100).texture; sc.environmentIntensity = 0.45; pm.dispose(); for (const o of [...es.children]) purge(o);
@@ -88,7 +90,7 @@ export class Game {
     this.abu = this.world.crowd.add(rng(3), 'abuAbed', 0, 0); this.abu.scale = 1; this.abu.dye.set(0x7b8a63);
     if (!this.dust) this.effects();
     this.equip(this.save.pick.vehicle, this.suited(level)); this.resetRun(); this.showcase();
-    this.resize(); this.renderer.compile(sc, this.camera); msg?.(1);
+    this.frames = 0; this.resize(); this.renderer.compile(sc, this.camera); msg?.(1);
   }
   /** يركّب مركبة ومقطورة، للّعب أو للمعاينة في الكراج. */
   equip(v: VehicleId, t: TrailerId, force = false) {
@@ -365,7 +367,8 @@ export class Game {
     this.camera.fov = w < h ? 68 : 54; this.camera.clearViewOffset();
     // إزاحة المشهد بعيدًا عن لوحة الواجهة في شاشات التحميل والتوزيع والقائمة
     const port = w < h, f = { loading: port ? [0, 0.265] : [-0.17, 0], serve: port ? [0, 0.22] : [-0.17, 0.02], menu: port ? [0, 0.16] : [-0.17, 0], book: port ? [0, 0] : [-0.2, 0], extra: port ? [0, 0] : [-0.2, 0], garage: port ? [0, 0.27] : [-0.17, 0], paper: port ? [0, 0] : [-0.2, 0], report: port ? [0, 0] : [-0.2, 0], drive: [0, 0] }[this.state];
-    if (f[0] || f[1]) this.camera.setViewOffset(w, h, -f[0]! * w, f[1]! * h, w, h);
+    // في الإنجليزية تنتقل اللوحة إلى اليسار، فينزاح المشهد إلى الجهة المقابلة
+    const dir = lang === 'en' ? 1 : -1; if (f[0] || f[1]) this.camera.setViewOffset(w, h, dir * f[0]! * w, f[1]! * h, w, h);
     this.camera.updateProjectionMatrix();
   }
   private aim(p: THREE.Vector3, t: THREE.Vector3, rate: number, dt: number) { if (!this.camInit) { this.camP.copy(p); this.camT.copy(t); this.camInit = true; } const k = 1 - Math.exp(-rate * dt); this.camP.lerp(p, k); this.camT.lerp(t, k); this.camera.position.copy(this.camP); this.camera.lookAt(this.camT); }
@@ -398,8 +401,8 @@ export class Game {
     this.updateCamera(b, Math.min(dt, 0.1));
     if (this.world.rain) ((this.world.rain.material as THREE.ShaderMaterial).uniforms.eye!.value as THREE.Vector3).copy(this.camera.position);
     if (this.beam) { const p = local(b.x, b.z, b.h, this.V.front - 0.1, 0), t = local(b.x, b.z, b.h, this.V.front + 15, b.steer * 4); this.beam.position.set(p[0], 1.05, p[1]); this.beam.target.position.set(t[0], -0.2, t[1]); this.beam.target.updateMatrixWorld(); }
-    if (this.frames++ % 8 === 0) { this.seaD = this.world.shore(b.x, b.z); this.sound.ambience(this.seaD); this.world.props.update(this.camera.position.x, this.camera.position.z, this.tier.range); }
-    this.traffic.render(); this.drawDust(); this.drawChevrons();
+    if (this.frames++ % 8 === 0) { this.seaD = this.world.shore(b.x, b.z); this.sound.ambience(this.seaD); this.world.props.update(this.camera.position.x, this.camera.position.z, this.tier.range); this.world.haze(this.camera.position, LIGHT[this.level.timeOfDay].fogD); }
+    this.traffic.render(this.view()); this.drawDust(); this.drawChevrons();
     const inp = this.input.read(); this.sound.engine(b.v, this.state === 'drive' ? Math.max(inp.gas, inp.reverse * 0.6) : 0, b.offroad, this.state === 'drive' && run, dt);
     if (this.cockpitView && this.state === 'drive' && this.tier.mirrors) this.rig.renderMirror(this.renderer, this.scene);
     this.renderer.render(this.scene, this.camera);

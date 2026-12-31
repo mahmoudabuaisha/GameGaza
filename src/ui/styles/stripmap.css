@@ -1,0 +1,3 @@
+.gmap .land{fill:#f0dfb8;stroke:#8d7a55;stroke-width:2.5;stroke-linejoin:round}.gmap .waves path{fill:none;stroke:#8fb9ba;stroke-width:3;stroke-linecap:round}.gmap .sea{font:400 19px var(--disp);fill:#33686b;text-anchor:middle}
+.pin{cursor:pointer}.pin path{stroke:#12262a;stroke-width:1.8;stroke-dasharray:3 3}.pin .dot{fill:#12262a}.pin .badge{fill:var(--tarp);stroke:#fff;stroke-width:3}.pin text{font:700 20px var(--body,"Readex Pro Variable"),sans-serif;fill:#fff;text-anchor:middle;direction:ltr}
+.pin.shut .badge{fill:#6b7a7a}.pin.on .badge{fill:#b8264f;r:23px}.pin.on .dot{fill:#b8264f}.pin.on path{stroke:#b8264f;stroke-dasharray:none;stroke-width:3}

@@ -1,3 +1,4 @@
+import { t } from '../core/lang';
 import type { Difficulty } from '../core/save';
 /** أرقام اللعب القابلة للضبط، بعيدًا عن الكود. */
 export const BALANCE = {
@@ -14,9 +15,9 @@ export const BALANCE = {
   convoy: { gap: 24, max: 9 },
 } as const;
 export const DIFFICULTY: Record<Difficulty, { timed: boolean; damage: number; card: number; name: string; note: string }> = {
-  calm: { timed: false, damage: 0.6, card: 0, name: 'هادي', note: 'بدون وقت، والحمولة بتتحمّل أكثر' },
-  normal: { timed: true, damage: 1, card: 9, name: 'عادي', note: 'وقت مريح وضرر عادي' },
-  expert: { timed: true, damage: 1.45, card: 6, name: 'خبير', note: 'الحفر ما بترحم، والدور سريع' },
+  calm: { timed: false, damage: 0.6, card: 0, name: t('هادي', 'Calm'), note: t('بدون وقت، والحمولة بتتحمّل أكثر', 'No clock, and the load forgives more') },
+  normal: { timed: true, damage: 1, card: 9, name: t('عادي', 'Normal'), note: t('وقت مريح وضرر عادي', 'Comfortable time, normal damage') },
+  expert: { timed: true, damage: 1.45, card: 6, name: t('خبير', 'Expert'), note: t('الحفر ما بترحم، والدور سريع', 'Merciless potholes and a quick line') },
 };
 export interface Light { sun: readonly [number, number, number]; sunColor: number; sun_i: number; skyTop: number; skyLow: number; fog: number; fogD: number; hemi: number; ground: number; hemi_i: number; exposure: number; /** غيوم 0..1، ونجوم وأضواء ليلية */ cover?: number; night?: boolean }
 export type TimeOfDay = 'dawn' | 'morning' | 'noon' | 'sunset' | 'night' | 'overcast';

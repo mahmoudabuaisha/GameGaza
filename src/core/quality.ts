@@ -2,8 +2,8 @@ import type { QualityPref } from './save';
 export interface Tier { id: 'low' | 'medium' | 'high'; pixel: number; shadow: number; shadowRange: number; texture: number; detail: boolean; people: number; walkers: number; range: number; mirrors: boolean; dust: number; aa: boolean }
 export const TIERS: Record<Tier['id'], Tier> = {
   low: { id: 'low', pixel: 1, shadow: 512, shadowRange: 26, texture: 512, detail: false, people: 12, walkers: 12, range: 0.6, mirrors: false, dust: 40, aa: false },
-  medium: { id: 'medium', pixel: 1.5, shadow: 1024, shadowRange: 38, texture: 1024, detail: true, people: 26, walkers: 24, range: 0.85, mirrors: true, dust: 90, aa: true },
-  high: { id: 'high', pixel: 2, shadow: 2048, shadowRange: 46, texture: 1024, detail: true, people: 40, walkers: 40, range: 1, mirrors: true, dust: 160, aa: true },
+  medium: { id: 'medium', pixel: 1.5, shadow: 1024, shadowRange: 34, texture: 1024, detail: true, people: 26, walkers: 24, range: 0.85, mirrors: true, dust: 90, aa: true },
+  high: { id: 'high', pixel: 2, shadow: 2048, shadowRange: 36, texture: 1024, detail: true, people: 40, walkers: 40, range: 1, mirrors: true, dust: 160, aa: true },
 };
 export function chooseTier(pref: QualityPref): Tier {
   if (pref !== 'auto') return TIERS[pref];

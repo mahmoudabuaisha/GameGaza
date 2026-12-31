@@ -1,3 +1,4 @@
+import { t } from '../core/lang';
 export type ItemKind = 'basket' | 'rice' | 'oil' | 'cans' | 'flour' | 'pot' | 'bread' | 'veg' | 'milk' | 'gift' | 'water';
 export interface ItemSpec {
   name: string; kg: number; len: number; fragile: boolean; note: string;
@@ -9,17 +10,17 @@ export interface ItemSpec {
 const item = (name: string, kg: number, note: string, o: Partial<ItemSpec> = {}): ItemSpec => ({ name, kg, note, len: 1, fragile: false, crush: 25, bump: 0.7, lean: 0.7, wet: 0.2, ...o });
 const soft = { fragile: true, bump: 1.8, lean: 1.8 };
 export const ITEMS: Record<ItemKind, ItemSpec> = {
-  basket: item('سلة جاهزة', 18, 'متوازنة، بتزبط وين ما كان'),
-  rice: item('شوال رز', 50, 'ثقيل وطويل، خلّيه تحت', { len: 2, wet: 0.6 }),
-  oil: item('كرتونة زيت', 16, 'هشّة، ما تحط فوقها ثقيل', { ...soft, wet: 0.1 }),
-  cans: item('كرتونة معلبات', 30, 'ثقيلة، قدّام أحسن'),
-  flour: item('كيس طحين', 50, 'ثقيل، والميّ بتخرّبه', { len: 2, wet: 2.4 }),
-  pot: item('حافظة وجبات', 24, 'بتبرد مع الوقت، وبتندلق باللفّة', { lean: 2.4, bump: 0.9, wet: 0.1 }),
-  bread: item('صندوق خبز', 6, 'خفيف وهش، ما تحط فوقه إشي', { ...soft, crush: 8, bump: 0.72, wet: 2 }),
-  veg: item('صندوق خضار', 20, 'اللي فوق بيطير مع الحفر', { bump: 1.25, lean: 1.2 }),
-  milk: item('كرتونة حليب', 14, 'قليل وغالي، وكل علبة إلها صاحبها', { ...soft, bump: 0.8, wet: 1 }),
-  gift: item('طرد العيد', 20, 'فيه حلو ولعب، خلّيه مرتّب', { bump: 0.9, wet: 0.8 }),
-  water: item('ميّ شرب', 60, 'بتتحرّك جوّا الخزان', { bump: 0.25, lean: 0.9, wet: 0 }),
+  basket: item(t('سلة جاهزة', 'Ready basket'), 18, t('متوازنة، بتزبط وين ما كان', 'Balanced, fits anywhere')),
+  rice: item(t('شوال رز', 'Rice sack'), 50, t('ثقيل وطويل، خلّيه تحت', 'Heavy and long, keep it low'), { len: 2, wet: 0.6 }),
+  oil: item(t('كرتونة زيت', 'Oil carton'), 16, t('هشّة، ما تحط فوقها ثقيل', 'Fragile, nothing heavy on top'), { ...soft, wet: 0.1 }),
+  cans: item(t('كرتونة معلبات', 'Tins carton'), 30, t('ثقيلة، قدّام أحسن', 'Heavy, better at the front')),
+  flour: item(t('كيس طحين', 'Flour sack'), 50, t('ثقيل، والميّ بتخرّبه', 'Heavy, and water ruins it'), { len: 2, wet: 2.4 }),
+  pot: item(t('حافظة وجبات', 'Meal carrier'), 24, t('بتبرد مع الوقت، وبتندلق باللفّة', 'Cools with time and spills on bends'), { lean: 2.4, bump: 0.9, wet: 0.1 }),
+  bread: item(t('صندوق خبز', 'Bread crate'), 6, t('خفيف وهش، ما تحط فوقه إشي', 'Light and fragile, nothing on top'), { ...soft, crush: 8, bump: 0.72, wet: 2 }),
+  veg: item(t('صندوق خضار', 'Vegetable crate'), 20, t('اللي فوق بيطير مع الحفر', 'The top ones fly off over potholes'), { bump: 1.25, lean: 1.2 }),
+  milk: item(t('كرتونة حليب', 'Milk carton'), 14, t('قليل وغالي، وكل علبة إلها صاحبها', 'Few and precious, each tin has an owner'), { ...soft, bump: 0.8, wet: 1 }),
+  gift: item(t('طرد العيد', 'Eid parcel'), 20, t('فيه حلو ولعب، خلّيه مرتّب', 'Sweets and toys, keep it neat'), { bump: 0.9, wet: 0.8 }),
+  water: item(t('ميّ شرب', 'Drinking water'), 60, t('بتتحرّك جوّا الخزان', 'Moves inside the tank'), { bump: 0.25, lean: 0.9, wet: 0 }),
 };
 
 /** القاعدة التي تجعل الطرد مناسبًا للبطاقة. القواعد الخاصة تسبق عدد الأفراد. */
@@ -28,14 +29,14 @@ export interface ParcelSpec { rule: Rule; name: string; hint: string }
 export type AidType = 'dry' | 'flour' | 'hot' | 'bread' | 'veg' | 'water' | 'milk' | 'gift';
 export interface AidSpec { name: string; effect: string; parcels: readonly [ParcelSpec, ParcelSpec, ParcelSpec, ParcelSpec] }
 const p = (rule: Rule, name: string, hint: string): ParcelSpec => ({ rule, name, hint });
-const FEW = 'من 1 لـ 4 أفراد', MANY = '5 أفراد وفوق', BABY = 'عندهم رضيع', SUGAR = 'عندهم مريض سكري';
+const FEW = t('من 1 لـ 4 أفراد', '1 to 4 people'), MANY = t('5 أفراد وفوق', '5 people or more'), BABY = t('عندهم رضيع', 'Has a baby'), SUGAR = t('عندهم مريض سكري', 'Has a diabetic');
 export const AID: Record<AidType, AidSpec> = {
-  dry: { name: 'سلة غذائية جافة', effect: 'متوازنة. الثقيل تحت، والزيت فوق.', parcels: [p('small', 'سلة صغيرة', FEW), p('large', 'سلة كبيرة', MANY), p('infant', 'سلة مع حليب', BABY), p('diabetic', 'سلة سكري', SUGAR)] },
-  flour: { name: 'أكياس طحين', effect: 'ثقيلة، وبرك الميّ بتخرّبها. الشادر بيحميها.', parcels: [p('small', 'كيس واحد', FEW), p('large', 'كيسين', MANY), p('infant', 'كيس وسميد', BABY), p('diabetic', 'طحين أسمر', SUGAR)] },
-  hot: { name: 'وجبات ساخنة من التكية', effect: 'الحرارة بتنزل كل دقيقة. العزل بيحفظها.', parcels: [p('small', 'صينية صغيرة', FEW), p('large', 'طنجرة كبيرة', MANY), p('infant', 'شوربة ناعمة', BABY), p('diabetic', 'وجبة خفيفة', SUGAR)] },
-  bread: { name: 'خبز طازج', effect: 'خفيف وسريع، بس بينهرس بسهولة.', parcels: [p('small', 'ربطة', FEW), p('large', 'ربطتين', MANY), p('elder', 'خبز طري', 'عندهم كبير بالسن'), p('diabetic', 'خبز أسمر', SUGAR)] },
-  veg: { name: 'خضار وفواكه', effect: 'اللي فوق بيطير مع الحفر. القفص بيمسكه.', parcels: [p('small', 'صندوق صغير', FEW), p('large', 'صندوق كبير', MANY), p('infant', 'خضار للهرس', BABY), p('diabetic', 'خضار ورقية', SUGAR)] },
-  water: { name: 'مياه شرب', effect: 'الخزان النص مليان بيترجرج باللفّات.', parcels: [p('small', 'جالون', FEW), p('large', 'جالونين', MANY), p('infant', 'ميّ معقّمة', BABY), p('mobility', 'توصيل للباب', 'عندهم صعوبة حركة')] },
-  milk: { name: 'حليب أطفال ومكمّلات', effect: 'كمية قليلة، والبطاقة هي اللي بتحكم.', parcels: [p('young', 'حليب رقم 1', 'رضيع تحت 6 شهور'), p('older', 'حليب رقم 2', 'رضيع 6 شهور وفوق'), p('pregnant', 'مكمّل للحامل', 'عندهم حامل'), p('elder', 'مكمّل للكبار', 'عندهم كبير بالسن')] },
-  gift: { name: 'طرود العيد', effect: 'فوانيس وزينة، والكل مستني.', parcels: [p('small', 'طرد صغير', FEW), p('large', 'طرد كبير', MANY), p('infant', 'طرد ولعبة', BABY), p('diabetic', 'حلو بلا سكر', SUGAR)] },
+  dry: { name: t('سلة غذائية جافة', 'Dry food basket'), effect: t('متوازنة. الثقيل تحت، والزيت فوق.', 'Balanced. Heavy low, oil on top.'), parcels: [p('small', t('سلة صغيرة', 'Small basket'), FEW), p('large', t('سلة كبيرة', 'Large basket'), MANY), p('infant', t('سلة مع حليب', 'Basket with milk'), BABY), p('diabetic', t('سلة سكري', 'Low-sugar basket'), SUGAR)] },
+  flour: { name: t('أكياس طحين', 'Flour sacks'), effect: t('ثقيلة، وبرك الميّ بتخرّبها. الشادر بيحميها.', 'Heavy, and puddles ruin it. A tarp protects it.'), parcels: [p('small', t('كيس واحد', 'One sack'), FEW), p('large', t('كيسين', 'Two sacks'), MANY), p('infant', t('كيس وسميد', 'Sack and semolina'), BABY), p('diabetic', t('طحين أسمر', 'Wholemeal flour'), SUGAR)] },
+  hot: { name: t('وجبات ساخنة من التكية', 'Hot meals from the community kitchen'), effect: t('الحرارة بتنزل كل دقيقة. العزل بيحفظها.', 'Heat drops every minute. Insulation keeps it.'), parcels: [p('small', t('صينية صغيرة', 'Small tray'), FEW), p('large', t('طنجرة كبيرة', 'Large pot'), MANY), p('infant', t('شوربة ناعمة', 'Smooth soup'), BABY), p('diabetic', t('وجبة خفيفة', 'Light meal'), SUGAR)] },
+  bread: { name: t('خبز طازج', 'Fresh bread'), effect: t('خفيف وسريع، بس بينهرس بسهولة.', 'Light and quick, but easily crushed.'), parcels: [p('small', t('ربطة', 'One bundle'), FEW), p('large', t('ربطتين', 'Two bundles'), MANY), p('elder', t('خبز طري', 'Soft bread'), t('عندهم كبير بالسن', 'Has an older person')), p('diabetic', t('خبز أسمر', 'Brown bread'), SUGAR)] },
+  veg: { name: t('خضار وفواكه', 'Fruit and vegetables'), effect: t('اللي فوق بيطير مع الحفر. القفص بيمسكه.', 'The top ones fly off over potholes. A cage holds them.'), parcels: [p('small', t('صندوق صغير', 'Small crate'), FEW), p('large', t('صندوق كبير', 'Large crate'), MANY), p('infant', t('خضار للهرس', 'Veg for mashing'), BABY), p('diabetic', t('خضار ورقية', 'Leafy greens'), SUGAR)] },
+  water: { name: t('مياه شرب', 'Drinking water'), effect: t('الخزان النص مليان بيترجرج باللفّات.', 'A half-full tank sloshes on bends.'), parcels: [p('small', t('جالون', 'One jerrycan'), FEW), p('large', t('جالونين', 'Two jerrycans'), MANY), p('infant', t('ميّ معقّمة', 'Sterile water'), BABY), p('mobility', t('توصيل للباب', 'To the door'), t('عندهم صعوبة حركة', 'Has limited mobility'))] },
+  milk: { name: t('حليب أطفال ومكمّلات', 'Baby milk and supplements'), effect: t('كمية قليلة، والبطاقة هي اللي بتحكم.', 'A small amount, and the card decides.'), parcels: [p('young', t('حليب رقم 1', 'Stage 1 milk'), t('رضيع تحت 6 شهور', 'Baby under 6 months')), p('older', t('حليب رقم 2', 'Stage 2 milk'), t('رضيع 6 شهور وفوق', 'Baby 6 months or over')), p('pregnant', t('مكمّل للحامل', 'Pregnancy supplement'), t('عندهم حامل', 'Someone is pregnant')), p('elder', t('مكمّل للكبار', 'Senior supplement'), t('عندهم كبير بالسن', 'Has an older person'))] },
+  gift: { name: t('طرود العيد', 'Eid parcels'), effect: t('فوانيس وزينة، والكل مستني.', 'Lanterns and decorations, and everyone is waiting.'), parcels: [p('small', t('طرد صغير', 'Small parcel'), FEW), p('large', t('طرد كبير', 'Large parcel'), MANY), p('infant', t('طرد ولعبة', 'Parcel and toy'), BABY), p('diabetic', t('حلو بلا سكر', 'Sugar-free sweets'), SUGAR)] },
 };

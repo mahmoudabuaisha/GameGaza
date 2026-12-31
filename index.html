@@ -3,15 +3,46 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>وصلت المعونة: لعبة بي هيومان</title>
-<meta name="description" content="حمّل المقطورة، سوق في شوارع غزة، ووزّع المعونة على أهل الحارة. لعبة مجانية في المتصفح باسم بي هيومان.">
-<meta name="theme-color" content="#0f6d67"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<meta name="description" content="حمّل المقطورة، سوق في شوارع غزة، ووزّع على كل عيلة نصيبها. لعبة مجانية في المتصفح باسم بي هيومان، بالعربية والإنجليزية.">
+<meta property="og:title" content="وصلت المعونة"><meta property="og:description" content="حمّل المقطورة، سوق في شوارع غزة، ووزّع على كل عيلة نصيبها."><meta property="og:type" content="website"><meta property="og:image" content="./hero.jpg">
+<meta name="theme-color" content="#0f6d67"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-180.png">
+<script>try{if((new URLSearchParams(location.search).get('lang')||localStorage.getItem('be-human-aid-lang'))==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';document.documentElement.style.visibility='hidden'}}catch(e){}</script>
 </head>
 <body>
-<main class="land">
-  <section class="tarp"><h1>وصلت المعونة</h1><p>حمّل المقطورة، سوق في شوارع غزة على مهلك، ووزّع على كل عيلة نصيبها. لعبة باسم بي هيومان.</p><a class="tape" href="./play/">العب الآن</a><p class="small">بالمتصفح، بلا تنزيل ولا حساب ولا إعلانات.</p></section>
-  <img src="./hero.jpg" alt="بكب أبيض يجر مقطورة معونات في شارع بمدينة غزة، وأبو العبد واقف على درجتها الخلفية" width="1440" height="900">
-  <p class="note">المخزن ونقاط التوزيع والعائلات من خيال اللعبة، ومش مواقع توزيع فعلية. شكل الشوارع © <a href="https://www.openstreetmap.org/copyright">المساهمون في OpenStreetMap</a>.</p>
+<header class="hero">
+  <div class="tarp">
+    <h1 data-en="The Aid Has Arrived">وصلت المعونة</h1>
+    <p data-en="Load the trailer, take Gaza's streets gently, and hand every family their share.">حمّل المقطورة، سوق في شوارع غزة على مهلك، ووزّع على كل عيلة نصيبها.</p>
+    <a class="tape" href="./play/" data-en="Play now">العب الآن</a>
+    <p class="small" data-en="In your browser, free, with no download, account or ads. After the first visit it also works offline.">بالمتصفح، مجانية، بلا تنزيل ولا حساب ولا إعلانات. وبعد أول مرة بتشتغل بدون نت.</p>
+    <button class="lang" id="lang" lang="en">English</button>
+  </div>
+  <img src="./hero.jpg" width="1600" height="1000" alt="بكب أبيض يجر مقطورة معونات أمام المخزن، وأبو العبد واقف على درجتها الخلفية" data-en-alt="A white pickup towing an aid trailer outside the depot, with Abu al-Abed standing on the rear step">
+</header>
+<main>
+  <section class="run" aria-labelledby="run">
+    <h2 id="run" data-en="From the depot to the doorstep">من المخزن لباب الدار</h2>
+    <ol>
+      <li><img loading="lazy" src="./shots/load.jpg" width="960" height="720" alt="المقطورة من فوق، وعليها شوالات رز وكراتين زيت ومعلبات" data-en-alt="The trailer from above, stacked with rice sacks, oil and tins"><h3 data-en="Load">حمّل</h3><p data-en="Heavy low and forward, fragile on top. How you stack it decides how it rides.">الثقيل تحت وقدّام، والهش فوق. ترتيبك بيحدّد كيف بتمشي المقطورة.</p></li>
+      <li><img loading="lazy" src="./shots/drive.jpg" width="960" height="720" alt="المركبة تقترب من تقاطع بين بيوت ونخيل" data-en-alt="The pickup nearing a junction between houses and palms"><h3 data-en="Drive">سوق</h3><p data-en="Potholes, mud, puddles and market days. People always have right of way.">حفر وطين وبرك وأيام سوق. والناس إلهم الأولوية دايمًا.</p></li>
+      <li><img loading="lazy" src="./shots/serve.jpg" width="960" height="720" alt="طابور منظم عند شادر التوزيع، وسمر عند الطاولة" data-en-alt="An orderly line at the delivery canopy, with Samar at the table"><h3 data-en="Hand out">وزّع</h3><p data-en="Read the family card and choose the right parcel. Nobody loses their share if you slip.">اقرأ بطاقة العيلة واختار الطرد المناسب. وإذا غلطت، ما حدا بيخسر حصته.</p></li>
+    </ol>
+  </section>
+  <section class="lines" aria-labelledby="lines">
+    <div class="pick"><h2 id="lines" data-en="Ten lines, sea to sand">عشر خطوط، من البحر للرمل</h2><p data-en="Thirty missions and six quick ones. Pick a line to see its landmark.">ثلاثين مهمة، وست مهمات سريعة. اختار خط وشوف معلمه.</p><ol id="list"></ol></div>
+    <div class="map" id="map"></div>
+    <figure><img id="pic" src="./shots/shati.jpg" width="960" height="600" alt=""><figcaption id="cap" aria-live="polite"></figcaption></figure>
+  </section>
+  <section class="org" aria-labelledby="org"><div class="sheet">
+    <h2 id="org" data-en="In the name of Be Human">باسم بي هيومان</h2>
+    <p data-en="You play a driver on the Be Human field crew. The game keeps people first: neighbours have names and jokes, the line is orderly, and the elderly, pregnant women and people with disabilities go first.">بتلعب دور سائق بالفريق الميداني لبي هيومان. اللعبة بتحط الناس أولًا: الجيران إلهم أسماء ونكت، والدور منظّم، وكبار السن والحوامل وذوو الإعاقة بيتقدّموا.</p>
+    <p class="fict" data-en="<b>The depot, delivery points and families are made up.</b> They are not real distribution sites, so do not rely on them to find help.">‏<b>المخزن ونقاط التوزيع والعائلات من خيال اللعبة.</b> مش مواقع توزيع فعلية، فلا تعتمد عليها للوصول لأي مساعدة.</p>
+    <p data-en="Your progress stays on your device. There is no tracking and nothing to buy.">تقدّمك محفوظ على جهازك بس. ما في تتبّع، وما في إشي للبيع.</p>
+    <p class="links" id="links" hidden></p>
+    <span class="stamp" aria-hidden="true" data-en="Fictional<br>sites">مواقع<br>خيالية</span>
+  </div><a class="tape" href="./play/" data-en="Play now">العب الآن</a></section>
 </main>
+<footer><p data-en="Street shapes <a href='https://www.openstreetmap.org/copyright'>© OpenStreetMap contributors</a>. Everything else was made for this game.">شكل الشوارع <a href="https://www.openstreetmap.org/copyright">© المساهمون في OpenStreetMap</a>. وكل الباقي من صنع اللعبة.</p></footer>
 <script type="module" src="/src/landing.ts"></script>
 </body>
 </html>
