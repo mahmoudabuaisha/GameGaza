@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { P, Roads } from './roads';
 import { asphalt, drift, paving, sand, track } from './textures';
+import { photoTexture } from './photos';
 
 /** شريط بين إزاحتين على جانبي خط، مع وصل زوايا سليم. */
 function ribbon(pts: P[], o0: number, o1: number, pos: number[], uv: number[], world: number, y: number) {
@@ -42,6 +43,8 @@ const geo = (pos: number[], uv: number[]) => {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
   return g;
 };
+/** يضيف نقطة على بُعد معيّن من كل طرف. */
+function split(pts: P[], d: number): P[] { const a = trim(pts, d, d); return a.length < 2 ? pts : [pts[0]!, ...a, pts[pts.length - 1]!]; }
 /** يقصّ الخط من طرفيه بمسافة معطاة. */
 export function trim(pts: P[], a: number, b: number): P[] {
   const cut = (p: P[], d: number): P[] => {
@@ -56,7 +59,10 @@ export function trim(pts: P[], a: number, b: number): P[] {
   return cut(cut(pts, a).reverse(), b).reverse();
 }
 
-export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet = false): THREE.Group {
+/** خشونة مصوّرة للأرض بتكرارها الخاص. */
+function relief(name: string, times: number, k: number): THREE.MeshStandardMaterialParameters { const t = photoTexture(name, false); if (!t) return {}; const q = t.clone(); q.repeat.setScalar(times); q.needsUpdate = true; return { normalMap: q, normalScale: new THREE.Vector2(k, k) }; }
+
+export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet = false, rich = true): THREE.Group {
   const g = new THREE.Group();
   const layer = (geom: THREE.BufferGeometry, m: THREE.MeshStandardMaterialParameters, order: number, transparent = false) => {
     const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ roughness: 0.96, depthWrite: order === -10, transparent, polygonOffset: true, polygonOffsetFactor: -(order + 10), polygonOffsetUnits: -(order + 10) * 6, ...m }));
@@ -66,10 +72,10 @@ export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet =
   const x0 = Math.min(...xs) - 500, x1 = Math.max(...xs) + 500, z0 = Math.min(...zs) - 500, z1 = Math.max(...zs) + 500, W = 11;
   const gp: number[] = [], gu: number[] = [];
   quad(gp, gu, [x0, z0], [x1, z0], [x1, z1], [x0, z1], 0, [x0 / W, z0 / W], [x1 / W, z0 / W], [x1 / W, z1 / W], [x0 / W, z1 / W]);
-  layer(geo(gp, gu), { map: sandTex, color: new THREE.Color(tint).multiplyScalar(wet ? 0.72 : 1), roughness: wet ? 0.8 : 0.96 }, -10);
+  layer(geo(gp, gu), { map: sandTex, ...(rich && relief('sand-n', 2, 0.8)), color: new THREE.Color(tint).multiplyScalar(wet ? 0.72 : 1), roughness: wet ? 0.8 : 0.96 }, -10);
 
   const walk: [number[], number[]] = [[], []], kerb: [number[], number[]] = [[], []], road: [number[], number[]] = [[], []], sandy: [number[], number[]] = [[], []], marks: [number[], number[]] = [[], []];
-  const dirt: [number[], number[]] = [[], []];
+  const dirt: [number[], number[]] = [[], []], ends: P[] = [];
   for (const e of roads.edges) {
     const w = e.hw;
     if (e.surf) { ribbon(e.pts, -w - 1.3, w + 1.3, ...dirt, 0, 0.012); continue; } // طريق ترابي: أخاديد عجلات وحواف ناعمة
@@ -79,8 +85,10 @@ export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet =
     // بُعد التقاطع: لا رمل ولا خطوط داخله
     const cutA = roads.degree(e.a) > 1 ? 9 : 0, cutB = roads.degree(e.b) > 1 ? 9 : 0, inner = trim(e.pts, cutA, cutB);
     if (inner.length < 2) continue;
-    const back = [...inner].reverse();
-    ribbon(inner, w + 1.0, w - 2.4, ...sandy, 0, 0.03);
+    ends.push(inner[0]!, inner[inner.length - 1]!);
+    // نقاط إضافية قرب الطرفين حتى يتلاشى الرمل بدل أن ينقطع
+    const soft = split(inner, 7), back = [...soft].reverse();
+    ribbon(soft, w + 1.0, w - 2.4, ...sandy, 0, 0.03);
     ribbon(back, w + 1.0, w - 2.4, ...sandy, 0, 0.03);
     if (e.cls < 2) {
       for (let s = 0; ; s += 7) { const p = trim(inner, s, 0); if (p.length < 2) break; const L = p.reduce((q, c, i) => (i ? q + Math.hypot(c[0] - p[i - 1]![0], c[1] - p[i - 1]![1]) : 0), 0); if (L < 3.2) break; ribbon(trim(p, 0, L - 3), -0.075, 0.075, ...marks, 13, 0.035); }
@@ -91,12 +99,15 @@ export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet =
     const w = Math.max(...paved.map((e) => e.hw));
     disc(n, w + 2.6, ...walk, 5, 0.01); disc(n, w + 0.22, ...kerb, 3, 0.015); disc(n, w, ...road, 13, 0.02);
   });
-  layer(geo(...walk), { map: paving(texSize / 2) }, -9);
+  layer(geo(...walk), { map: paving(texSize) }, -9);
   layer(geo(...kerb), { color: 0xa39885 }, -8.5);
   const asp = asphalt(texSize);
-  layer(geo(...road), wet ? { map: asp, color: 0x7d8288, roughness: 0.3, envMapIntensity: 1.6 } : { map: asp, roughness: 0.92 }, -8);
+  layer(geo(...road), { map: asp, ...(rich && relief('asphalt-n', 2, wet ? 0.5 : 0.9)), ...(wet ? { color: 0x7d8288, roughness: 0.3, envMapIntensity: 1.6 } : { roughness: 0.92 }) }, -8);
   if (dirt[0].length) layer(geo(...dirt), { map: track(texSize), transparent: true, color: wet ? 0x8f8478 : tint, roughness: wet ? 0.55 : 0.96 }, -7.5, true);
-  layer(geo(...sandy), { map: drift(), transparent: true, color: new THREE.Color(tint).multiplyScalar(wet ? 0.72 : 1) }, -7, true);
+  const sg = geo(...sandy), sa = new Float32Array((sandy[0].length / 3) * 4).fill(1);
+  for (let i = 0; i < sandy[0].length / 3; i++) { let d = 99; for (const e of ends) d = Math.min(d, Math.hypot(sandy[0][i * 3]! - e[0], sandy[0][i * 3 + 2]! - e[1])); sa[i * 4 + 3] = Math.min(1, Math.max(0, (d - 5.5) / 4)); }
+  sg.setAttribute('color', new THREE.BufferAttribute(sa, 4));
+  layer(sg, { map: drift(), vertexColors: true, transparent: true, color: new THREE.Color(tint).multiplyScalar(wet ? 0.72 : 1) }, -7, true);
   layer(geo(...marks), { color: 0xe9e2cf, transparent: true, opacity: 0.55 }, -6, true);
   return g;
 }

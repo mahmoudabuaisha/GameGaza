@@ -6,7 +6,7 @@ import { trafficModel, type TrafficKind } from '../vehicles/models';
 import { local, type Body } from '../vehicles/physics';
 
 interface Car { kind: TrafficKind; s: number; dir: 1 | -1; v: number; max: number; off: number; x: number; z: number; h: number; wait: number; color: THREE.Color; len: number; cool: number; yield: number; /** أمتار رجوع باقية لفسح الطريق */ back: number; /** ثوانٍ وجهًا لوجه مع اللاعب */ jam: number }
-const LEN: Record<TrafficKind, number> = { sedan: 2.1, van: 2.2, tuktuk: 1.5, cart: 2.4 };
+const LEN: Record<TrafficKind, number> = { sedan: 2.1, van: 2.2, tuktuk: 1.5, cart: 2.4, moving: 2.4 };
 /** سير خفيف على خط الرحلة: يلتزم المسرب، ويقف للناس وللاعب. */
 export class Traffic {
   group = new THREE.Group(); cars: Car[] = [];
@@ -14,7 +14,7 @@ export class Traffic {
   /** جسم وزجاج ونسخة خفيفة بلا ظل للبعيد */ private mesh = new Map<TrafficKind, [THREE.InstancedMesh, THREE.InstancedMesh, THREE.InstancedMesh]>(); private r;
   constructor(private w: World, n: number, shadows: boolean) {
     this.r = rng(w.level.seed + 9);
-    for (const k of ['sedan', 'van', 'tuktuk', 'cart'] as const) {
+    for (const k of ['sedan', 'van', 'tuktuk', 'cart', 'moving'] as const) {
       const m = trafficModel(k), a = new THREE.InstancedMesh(m.body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.08 }), n), b = new THREE.InstancedMesh(m.glass, new THREE.MeshStandardMaterial({ color: 0x27343a, roughness: 0.1, metalness: 0.4 }), n);
       const l = new THREE.InstancedMesh(coarse(m.body, 0.24), a.material, n); l.setColorAt(0, new THREE.Color());
       a.castShadow = shadows; a.receiveShadow = true; a.setColorAt(0, new THREE.Color()); for (const q of [a, b, l]) { q.frustumCulled = false; q.count = 0; this.group.add(q); }
@@ -23,9 +23,9 @@ export class Traffic {
     for (let i = 0; i < n; i++) this.cars.push(this.spawn(60 + i * 75, i));
   }
   private spawn(s: number, i: number): Car {
-    const kind = (['sedan', 'tuktuk', 'van', 'cart'] as const)[i % 4]!, dir = i % 4 === 1 ? 1 : -1;
-    const col = kind === 'cart' ? 0xffffff : kind === 'tuktuk' ? pick(this.r, [0xb5402f, 0x2f6fa3, 0x2f7d5f]) : pick(this.r, [0xe5e1d6, 0xd9b233, 0x9fa5a6, 0x5a2a28, 0x3d566d]);
-    return { kind, s, dir, v: 4, max: kind === 'cart' ? 2.6 : kind === 'tuktuk' ? 5 : 6.5 + this.r() * 2, off: 0, x: 0, z: 0, h: 0, wait: 0, color: new THREE.Color(col), len: LEN[kind], cool: 0, yield: 0, back: 0, jam: 0 };
+    const kind = (['sedan', 'tuktuk', 'moving', 'van', 'cart'] as const)[i % 5]!, dir = kind === 'tuktuk' ? 1 : -1;
+    const col = kind === 'cart' || kind === 'moving' ? 0xffffff : kind === 'tuktuk' ? pick(this.r, [0xb5402f, 0x2f6fa3, 0x2f7d5f]) : pick(this.r, [0xe5e1d6, 0xd9b233, 0x9fa5a6, 0x5a2a28, 0x3d566d]);
+    return { kind, s, dir, v: 4, max: kind === 'cart' || kind === 'moving' ? 2.6 : kind === 'tuktuk' ? 5 : 6.5 + this.r() * 2, off: 0, x: 0, z: 0, h: 0, wait: 0, color: new THREE.Color(col), len: LEN[kind], cool: 0, yield: 0, back: 0, jam: 0 };
   }
   reset(s: number) { this.cars.forEach((c, i) => { c.s = s + 60 + i * 55; c.wait = c.back = c.jam = 0; this.place(c, 1); }); }
   private place(c: Car, dt: number) {

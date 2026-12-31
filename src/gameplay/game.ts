@@ -19,6 +19,7 @@ import type { Person } from '../world/people';
 import { purge } from '../world/build';
 import { Path, type MapData } from '../world/roads';
 import { soft } from '../world/textures';
+import { loadPhotos, skyTexture } from '../world/photos';
 import { makeSky, World, type LevelData, type Site } from '../world/world';
 import { autoArrange, BARE, canLift, type Care, chill, condition, damage, dropLayer, GRID, HOT, type Item, loadOf, makeItems, place, soak, spoiled, tankLoad } from './cargo';
 import { families, type Family } from './distribution';
@@ -74,13 +75,13 @@ export class Game {
 
   /** يبني عالم مهمة: مرة عند الفتح، ومرة عند كل تبديل، ويحرّر القديم أولًا. */
   async open(id: MissionId, msg?: (p: number, t?: string) => void) {
-    msg?.(0.3, t('بنرتّب الشوارع…', 'Laying out the streets…')); const { level, map } = await this.fetchLevel(id); await pause();
+    msg?.(0.3, t('بنرتّب الشوارع…', 'Laying out the streets…')); const { level, map } = await this.fetchLevel(id); await loadPhotos(level.timeOfDay); await pause();
     if (this.world) { purge(this.traffic.group); if (this.convoy) purge(this.convoy.group); this.convoy = null; if (this.beam) { this.scene.remove(this.beam, this.beam.target); this.beam.dispose(); this.beam = null; } this.world.dispose(); this.env?.dispose(); }
     this.level = level; this.q = []; this.leaving = []; this.missed.clear();
     const L = LIGHT[level.timeOfDay], sc = this.scene; this.renderer.toneMappingExposure = L.exposure;
     sc.fog = new THREE.FogExp2(L.fog, L.fogD);
     this.world = new World(map, level, this.tier); sc.add(this.world.group); msg?.(0.7, t('بنشغّل الموتور…', 'Starting the engine…')); await pause();
-    const pm = new THREE.PMREMGenerator(this.renderer), es = new THREE.Scene(); es.add(makeSky(this.world.sun.userData.dir as THREE.Vector3, L.skyTop, L.skyLow, L.fog, L.cover, L.night));
+    const pm = new THREE.PMREMGenerator(this.renderer), es = new THREE.Scene(); es.add(makeSky(this.world.sun.userData.dir as THREE.Vector3, L.skyTop, L.skyLow, L.fog, L.cover, L.night, skyTexture(level.timeOfDay)));
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(50, 24), new THREE.MeshBasicMaterial({ color: L.night ? 0x1a1c26 : 0x9c8767 })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -3; es.add(gnd);
     this.env = sc.environment = pm.fromScene(es, 0.02, 0.1, 100).texture; sc.environmentIntensity = 0.45; pm.dispose(); for (const o of [...es.children]) purge(o);
     this.traffic = new Traffic(this.world, level.traffic, this.tier.shadow > 0); sc.add(this.traffic.group);

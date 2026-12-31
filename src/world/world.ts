@@ -12,10 +12,12 @@ import { makeBuildings, type Clear } from './buildings';
 import { makeGround } from './ground';
 import { purge } from './build';
 import { buildLandmark, type Landmark, type LandmarkType } from './landmarks';
+import { lifeSigns, placeStation, smokePlumes, type LifeKind, type Station } from './life';
 import { makeRain, makeSea } from './weather';
 import { Crowd, type Person } from './people';
 import { defineProps, Instancer } from './props';
 import { Path, SHOULDER, type MapData, type P, Roads } from './roads';
+import { skyTexture } from './photos';
 import { facades, label, mud, pothole, puddle, signs, soft, windowsLit } from './textures';
 import { itemGeometry, trafficModel } from '../vehicles/models';
 
@@ -51,6 +53,7 @@ export class World {
   theme: Theme; night: boolean; rain: THREE.LineSegments | null = null; sea: THREE.Mesh | null = null; coast: P[] = [];
   /** بقع الطين: تُبطئ ولا تكسر */
   muds: { x: number; z: number; r: number }[] = []; private lamp: THREE.PointLight | null = null; private sway: Landmark['sway'] = [];
+  /** محطات الحياة اليومية على خط السير، ليعلّق عليها أبو العبد */ stations: Station[] = []; private smoke: THREE.Points | null = null;
   private kids: { p: Person; a: number; r: number; c: P }[] = [];
   private ball: THREE.Mesh;
   private cloths: THREE.Mesh[] = [];
@@ -71,7 +74,7 @@ export class World {
     c.left = -R; c.right = R; c.top = R; c.bottom = -R; c.near = 1; c.far = 220;
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 3;
     this.group.add(this.sun, this.sun.target, new THREE.HemisphereLight(L.hemi, L.ground, L.hemi_i));
-    this.sky = makeSky(dir, L.skyTop, L.skyLow, L.fog, L.cover, this.night);
+    this.sky = makeSky(dir, L.skyTop, L.skyLow, L.fog, L.cover, this.night, skyTexture(level.timeOfDay));
     this.group.add(this.sky);
     if (map.coast) { for (let i = 0; i < map.coast.length; i += 2) this.coast.push([map.coast[i]!, map.coast[i + 1]!]); this.sea = makeSea(this.coast, dir, L.skyTop, L.fog, this.night); this.group.add(this.sea); }
     if (wet) { this.rain = makeRain(tier.id === 'low' ? 420 : 1100); this.group.add(this.rain); }
@@ -85,7 +88,7 @@ export class World {
     const lm: P = [level.landmark.at[0], level.landmark.at[1]];
     clears.push({ x: lm[0], z: lm[1], r: level.landmark.radius });
 
-    this.group.add(makeGround(this.roads, tier.texture, th.sand, wet));
+    this.group.add(makeGround(this.roads, tier.texture, th.sand, wet, tier.detail));
     const built = makeBuildings(map, this.roads, clears, level.seed, facades(tier.texture * 2), signs(FONT), tier.detail, th, (x, z) => this.path.project(x, z).d, this.night ? windowsLit(tier.texture) : null, (x, z) => this.shore(x, z) > 12);
     this.blocks = built.group;
     this.group.add(built.group);
@@ -99,8 +102,10 @@ export class World {
       if (r() < 0.4) I.put('dish', b.x - 1.8, b.y, b.z - 1.5, r() * 6);
     }
     for (const a of built.awnings) I.put('awning', a.x, a.y, a.z, a.h, [a.w * 0.96, 1, 1], pick(r, [0xb5402f, 0x2f7d5f, 0xd9b04a, 0x3f6f9c, 0xd8d0bd]));
-    for (const q of built.rubble) I.put('rubble', q.x, 0, q.z, r() * 6, q.s);
+    for (const q of built.rubble) { I.put('rubble', q.x, 0, q.z, r() * 6, q.s); I.put('skirt', q.x, 0.05, q.z, r() * 6, q.s * 9.5); }
     const busy = (x: number, z: number, m = 0) => clears.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + m);
+    const inside = (x: number, z: number) => built.polys.some((q) => { let c2 = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i]!, b = q[j]!; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c2 = !c2; } return c2 || Math.hypot(q[0]![0] - x, q[0]![1] - z) < 4; });
+    this.life(r, busy, inside, clears);
     const wires: number[] = [];
     this.roads.edges.forEach((e, ei) => {
       const p = new Path(e.pts); let last: P | null = null;
@@ -129,7 +134,6 @@ export class World {
       }
     });
     // الأراضي الخالية: خيام ونخيل وأشجار وركام، حتى لا يبقى فراغ أجرد
-    const inside = (x: number, z: number) => built.polys.some((q) => { let c2 = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i]!, b = q[j]!; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c2 = !c2; } return c2 || Math.hypot(q[0]![0] - x, q[0]![1] - z) < 4; });
     const bx = this.roads.nodes.map((n) => n[0]), bz = this.roads.nodes.map((n) => n[1]);
     for (let x = Math.min(...bx); x < Math.max(...bx); x += 9) for (let z = Math.min(...bz); z < Math.max(...bz); z += 9) {
       const X = x + r() * 5, Z = z + r() * 5, d = this.roads.nearest(X, Z, true)!, k = r();
@@ -137,7 +141,7 @@ export class World {
       const cell = Math.sin(Math.floor(X / 34) * 12.9 + Math.floor(Z / 34) * 78.2) * 0.5 + 0.5, h = Math.atan2(d.dx, d.dz);
       const farm = th.fields && Math.sin(Math.floor(X / 40) * 7.7 + Math.floor(Z / 40) * 31.3) * 0.5 + 0.5 < th.fields;
       if (farm && cell >= th.tents) { if (d.d > 7) I.put('field', x + 4.5, 0.03, z + 4.5, 0); if (k < 0.06) { I.put('treeTrunk', X, 0, Z, 0, 0.8); I.put('treeLeaf', X, 0, Z, 0, 0.8); } }
-      else if (cell < th.tents) { I.put('tent', X, 0, Z, h + (r() < 0.5 ? 0 : 1.57), 0.95 + r() * 0.25, pick(r, [0xffffff, 0xf2ead8, 0xbfd3dc, 0xffffff, 0xe6d9bd])); if (r() < 0.3) I.put('barrel', X + 2.4, 0, Z + 1, 0, 1, 0x2f6fa3); if (r() < 0.25) this.stander(r, X + 2.6, Z - 1.4, r() * 6); }
+      else if (cell < th.tents) { I.put(pick(r, ['tent', 'shelterA', 'shelterB', 'shelterA', 'tent']), X, 0, Z, h + pick(r, [0, 1.57, 3.14, 4.71]) + (r() - 0.5) * 0.25, 0.92 + r() * 0.2, pick(r, [0xffffff, 0xf2ead8, 0xdfe6e8, 0xffffff, 0xe6d9bd])); if (r() < 0.3) I.put('barrel', X + 2.4, 0, Z + 1, 0, 1, 0x2f6fa3); if (r() < 0.25) this.stander(r, X + 2.6, Z - 1.4, r() * 6); }
       else if (k < th.palms) { const v = 0.8 + r() * 0.4; I.put('palmTrunk', X, 0, Z, r() * 6, v); I.put('palmLeaf', X, 0, Z, r() * 6, v); }
       else if (k < Math.max(0.42, th.palms + 0.05)) { const s = 0.7 + r() * 0.5; I.put('treeTrunk', X, 0, Z, 0, s); I.put('treeLeaf', X, 0, Z, 0, s); }
       else if (k < 0.5) I.put('rubble', X, -0.1, Z, r() * 6, 0.4 + r() * 0.5);
@@ -202,7 +206,7 @@ export class World {
       const e = pick(r, this.roads.edges.filter((q) => q.len > 40 && q.cls < 3)), side = r() < 0.5 ? 1 : -1;
       const p = new Path((side > 0 ? e.pts : [...e.pts].reverse()));
       const person = this.crowd.add(r, pick(r, ['man', 'woman', 'elder', 'man', 'woman', 'elderW', 'boy', 'girl'] as const), 0, 0);
-      this.walkers.push({ p: person, path: p, s: r() * p.length, v: person.look.startsWith('elder') ? 0.7 : 1.15 + r() * 0.3 }); person.stride = 0.8;
+      this.walkers.push({ p: person, path: p, s: r() * p.length, v: person.look.startsWith('elder') ? 0.7 : 1.15 + r() * 0.3 }); person.stride = 0.8; if (['boy', 'girl', 'man'].includes(person.look) && r() < 0.5) person.pose = 3;
     }
     for (let i = 0; i < level.crossings; i++) {
       const s = 95 + ((i + 0.4 + r() * 0.3) * (this.trip - 150)) / level.crossings; if (near(s)) continue;
@@ -216,6 +220,24 @@ export class World {
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 0.6 })); this.ball.castShadow = true; this.group.add(this.ball);
     this.zone = makeZone(); this.group.add(this.zone);
     if (this.night) { this.lamp = new THREE.PointLight(0xffd59a, 90, 26, 1.7); const d = this.depot.pose; this.lamp.position.set(d.x + d.rx * (d.hw + 3), 4.6, d.z + d.rz * (d.hw + 3)); this.group.add(this.lamp); }
+  }
+  /** يوزّع مشاهد الحياة اليومية على جانبي خط السير، حيث توجد مساحة خالية. */
+  private life(r: () => number, busy: (x: number, z: number, m?: number) => boolean, inside: (x: number, z: number) => boolean, clears: Clear[]) {
+    const order: LifeKind[] = this.level.weather === 'rain' ? ['bags', 'water', 'move', 'charge', 'bags', 'school'] : ['water', 'charge', 'oven', 'school', 'move', 'water', 'oven', 'bags'];
+    const signsAt: { i: number; p: THREE.Vector3; h: number }[] = [], fires: THREE.Vector3[] = []; let k = this.level.seed % order.length;
+    for (let s = 46; s < this.trip - 12; s += 9) {
+      const kind = order[k % order.length]!, big = kind === 'school' || kind === 'bags'; let done = false;
+      for (const side of r() < 0.5 ? [1, -1] : [-1, 1]) for (const d of big ? [7.2, 11] : [4.6, 6.4, 9.5]) {
+        if (done) break; const p = this.pose(s), o = (p.hw + d) * side, x = p.x + p.rx * o, z = p.z + p.rz * o, h = Math.atan2(-p.rx * side, -p.rz * side), c = Math.cos(h), n = Math.sin(h), W = big ? 4 : 3.6;
+        const pts = [-W, -W / 2, 0, W / 2, W].flatMap((u) => [-1.6, 1.4].map((v): P => [x + u * c + v * n, z - u * n + v * c]));
+        if (busy(x, z, 3.5) || pts.some((q) => inside(q[0], q[1]) || this.roads.nearest(q[0], q[1], true)!.d < 1.7) || this.shore(x, z) < 10) continue;
+        placeStation(kind, { x, z, h }, { r, put: (a, X, y, Z, H = 0, S = 1, col) => this.props.put(a, X, y, Z, H, S, col), sign: (i, q, H) => signsAt.push({ i, p: q, h: H }), smoke: (q) => fires.push(q),
+          person: (look, X, Z, H, pose = 0) => { this.stander(r, X, Z, H, look); this.pending[this.pending.length - 1]!.pose = pose; } });
+        clears.push({ x, z, r: big ? 4.4 : 3.9 }); this.stations.push({ kind, s, x, z }); done = true;
+      }
+      if (done) { k++; s += 34 + r() * 30; }
+    }
+    const b = lifeSigns(signsAt, FONT); if (b) this.group.add(b); this.smoke = smokePlumes(fires, this.night); if (this.smoke) this.group.add(this.smoke);
   }
   /** بُعد النقطة عن خط الساحل، موجب على اليابسة. */
   shore(x: number, z: number): number {
@@ -248,8 +270,8 @@ export class World {
     for (let i = 0; i < 6; i++) { const q = at((r() - 0.5) * R * 1.5, R * (0.55 + r() * 0.3)); if (!L.solid.some((o) => { const c = at(o[0], o[1]); return Math.hypot(c[0] - q[0], c[1] - q[1]) < o[2] + 0.7; }) && this.roads.nearest(q[0], q[1], true)!.d > 2.4) this.crowd.add(r, pick(r, ['woman', 'elder', 'man', 'elderW'] as const), q[0], q[1], h + (r() - 0.5) * 4); }
   }
   private pending: Person[] = [];
-  private stander(r: () => number, x: number, z: number, h: number) {
-    const look = pick(r, ['man', 'woman', 'elder', 'man', 'elderW', 'woman'] as const), robe = look !== 'man';
+  private stander(r: () => number, x: number, z: number, h: number, who?: Person['look']) {
+    const look = who ?? pick(r, ['man', 'woman', 'elder', 'man', 'elderW', 'woman'] as const), robe = !['man', 'boy', 'girl'].includes(look);
     this.pending.push({ look, x, y: 0, z, h, tilt: 0, scale: 0.95 + r() * 0.1, dye: new THREE.Color(look === 'elder' ? 0xcfc8b8 : pick(r, robe ? [0x2f2b3a, 0x5a3b45, 0x35474f, 0x6b5a48] : [0x5f7f95, 0x8a4a3c, 0x6b7f56, 0xb08a4c, 0x394f6d])), phase: r() * 6, stride: 0, pose: 0, visible: true });
   }
 
@@ -337,7 +359,7 @@ export class World {
     if (site) { this.zone.position.set(site.pose.x, 0, site.pose.z); this.zone.rotation.y = site.pose.h; this.lamp?.position.set(site.center[0], 4.4, site.center[1]); }
   }
   update(dt: number, x: number, z: number, avoid: (p: Person) => void, view: Parameters<Crowd['update']>[4] = null) {
-    this.t += dt; for (const m of [this.rain, this.sea]) if (m) (m.material as THREE.ShaderMaterial).uniforms.t!.value = this.t;
+    this.t += dt; for (const m of [this.rain, this.sea, this.smoke]) if (m) (m.material as THREE.ShaderMaterial).uniforms.t!.value = this.t;
     for (const w of this.sway) w.o.position.y = w.y + Math.sin(this.t * 0.9 + w.k) * (w.y > 6 ? 0.5 : 0.05);
     for (const w of this.walkers) {
       w.s += w.v * dt; if (w.s > w.path.length - 8) w.s = 8;
@@ -369,7 +391,23 @@ function makeZone() {
   g.visible = false; return g;
 }
 
-export function makeSky(sun: THREE.Vector3, top: number, low: number, fog: number, cover = 0, night = false) {
+/** سماء مصوّرة: الشمس في منتصف الصورة، فتُدار حتى تطابق اتجاه الظلال، ويذوب أفقها في الغبار. */
+function photoSky(sun: THREE.Vector3, fog: number, photo: THREE.Texture, night: boolean) {
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { map: { value: photo }, haze: { value: new THREE.Color(fog) }, turn: { value: Math.atan2(sun.z, sun.x) }, gain: { value: night ? 1.15 : 1.75 } },
+    vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
+    fragmentShader: `varying vec3 d; uniform sampler2D map; uniform vec3 haze; uniform float turn,gain;
+void main(){ vec3 v=normalize(d); float a=(atan(v.z,v.x)-turn)/6.2831853; vec2 uv=vec2(fract(a+.5),asin(clamp(v.y,0.,1.))/1.5707963);
+ vec3 c=textureLod(map,uv,0.).rgb*gain; c=mix(c,vec3(dot(c,vec3(.33))),.12); c=mix(haze,c,smoothstep(-.02,.24,v.y)*.94); gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+}`,
+  });
+  const s = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), m); s.frustumCulled = false; s.renderOrder = 10; return s;
+}
+export function makeSky(sun: THREE.Vector3, top: number, low: number, fog: number, cover = 0, night = false, photo: THREE.Texture | null = null) {
+  if (photo) return photoSky(sun, fog, photo, night);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { sun: { value: sun }, top: { value: new THREE.Color(top) }, low: { value: new THREE.Color(low) }, haze: { value: new THREE.Color(fog) }, cover: { value: cover }, night: { value: night ? 1 : 0 } },

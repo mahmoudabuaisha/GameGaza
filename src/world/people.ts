@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, turned, loft, type Vec3 } from './build';
+import { weather } from './surface';
 import { coarse } from './props';
 import { pick, type Rng } from '../core/math';
 
@@ -90,7 +91,7 @@ function figure(look: Look, vest: number): THREE.BufferGeometry {
   return g;
 }
 
-export interface Person { look: Look; x: number; y: number; z: number; h: number; tilt: number; scale: number; dye: THREE.Color; phase: number; stride: number; /** 0 عادي، 1 يحمل، 2 يلوّح */ pose: number; visible: boolean }
+export interface Person { look: Look; x: number; y: number; z: number; h: number; tilt: number; scale: number; dye: THREE.Color; phase: number; stride: number; /** 0 عادي، 1 يحمل، 2 يلوّح، 3 يحمل جالونات */ pose: number; visible: boolean }
 const DYES = [0x5f7f95, 0x8a4a3c, 0x6b7f56, 0xb08a4c, 0x4c4560, 0x7c5a72, 0x3f6b66, 0xa9623a, 0x8d8573, 0x394f6d];
 const ROBES = [0x2f2b3a, 0x6a3f4c, 0x35565f, 0x55583f, 0x7a6248, 0x2b3a5a, 0x7a4a34];
 
@@ -101,7 +102,7 @@ export class Crowd {
   private meshes = new Map<Look, { mesh: THREE.InstancedMesh; anim: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute }>();
   /** نسخ خفيفة بلا ظل لمن هم أبعد من بضعة عشر مترًا */ private lows = new Map<Look, { mesh: THREE.InstancedMesh; anim: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute }>();
   private vest: THREE.InstancedMesh;
-  private boxes: THREE.InstancedMesh;
+  private boxes: THREE.InstancedMesh; /** جالونا ماء في اليدين */ private cans: THREE.InstancedMesh;
   constructor(vestColor: number, vestLabel: THREE.Texture, boxGeo: THREE.BufferGeometry, cap = 40, shadows = true) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
     mat.onBeforeCompile = (s) => {
@@ -114,10 +115,11 @@ if(limb>19.5) vColor.rgb=mix(iDye.gbr,vec3(.72,.62,.5),.35+.6*fract(iDye.r*37.))
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 float lb=limb>19.5?0.:limb>9.5?limb-10.:limb; float sw=sin(iAnim.x)*iAnim.y; float ang=0.; float pv=.9;
 if(lb>.5&&lb<1.5) ang=-sw*.62; else if(lb>1.5&&lb<2.5) ang=sw*.62;
-else if(lb>4.5) ang=(lb<5.5?-sw:sw)*.2; else if(lb>2.5){pv=1.36; bool L=lb<3.5; ang=L?sw*.5:-sw*.5; if(iAnim.z>.5&&iAnim.z<1.5) ang=-1.18; else if(iAnim.z>1.5&&!L) ang=-2.55+sin(iAnim.x*1.4)*.22;}
+else if(lb>4.5) ang=(lb<5.5?-sw:sw)*.2; else if(lb>2.5){pv=1.36; bool L=lb<3.5; ang=L?sw*.5:-sw*.5; if(iAnim.z>.5&&iAnim.z<1.5) ang=-1.18; else if(iAnim.z>2.5) ang*=.15; else if(iAnim.z>1.5&&!L) ang=-2.55+sin(iAnim.x*1.4)*.22;}
 objectNormal=rx(ang)*objectNormal;`)
         .replace('#include <begin_vertex>', `vec3 transformed=position; transformed.y-=pv; transformed=rx(ang)*transformed; transformed.y+=pv; transformed.y+=abs(cos(iAnim.x))*.035*iAnim.y;`);
     };
+    weather(mat, { photo: 'concrete', size: 0.55, amount: 0.38, bump: 0.004, dust: 0.12, local: true });
     for (const look of LOOKS) {
       const full = figure(look, vestColor), n = look === 'abuAbed' || look === 'umKhalil' ? 1 : look.startsWith('crew') ? 6 : cap;
       for (const [g, bag] of [[full, this.meshes], ...(n === cap ? [[coarse(full, 0.075), this.lows]] : [])] as [THREE.BufferGeometry, typeof this.meshes][]) {
@@ -131,7 +133,8 @@ objectNormal=rx(ang)*objectNormal;`)
     const vg = new THREE.PlaneGeometry(0.27, 0.12); vg.rotateY(Math.PI); vg.translate(0, 1.235, -0.158);
     this.vest = new THREE.InstancedMesh(vg, new THREE.MeshStandardMaterial({ map: vestLabel, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }), 14);
     this.boxes = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 24);
-    for (const m of [this.vest, this.boxes]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
+    { const k = new Kit(); for (const [x, c] of [[0.27, 0xd9b03a], [-0.27, 0x2f6d9c]] as const) k.rbox(0.15, 0.3, 0.24, 0.035, c, { p: [x, 0.58, 0.02] }).cyl(0.02, 0.025, 0.05, 0x33312d, { p: [x, 0.745, 0.08] }, 5).box(0.025, 0.025, 0.13, c, { p: [x, 0.76, -0.02] }); this.cans = new THREE.InstancedMesh(k.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), 16); this.cans.castShadow = shadows; }
+    for (const m of [this.vest, this.boxes, this.cans]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
     this.boxes.castShadow = shadows;
   }
   add(r: Rng, look: Look, x: number, z: number, h = 0): Person {
@@ -142,7 +145,7 @@ objectNormal=rx(ang)*objectNormal;`)
   }
   remove(p: Person) { const i = this.people.indexOf(p); if (i >= 0) this.people.splice(i, 1); }
   update(dt: number, cx: number, cz: number, range: number, view: { x: number; z: number; dx: number; dz: number } | null = null) {
-    const n = new Map<Look, number>(), nl = new Map<Look, number>(); let v = 0, b = 0;
+    const n = new Map<Look, number>(), nl = new Map<Look, number>(); let v = 0, b = 0, c = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), t = new THREE.Vector3();
     for (const p of this.people) {
       p.phase += dt * (p.stride > 0 ? 7.5 : p.pose === 2 ? 5 : 1.2);
@@ -159,9 +162,10 @@ objectNormal=rx(ang)*objectNormal;`)
       if ((p.look.startsWith('crew') || p.look === 'abuAbed') && v < 14) {
         const k = p.look === 'abuAbed' ? 1.2 : 1; this.vest.setMatrixAt(v++, new THREE.Matrix4().copy(m).scale(new THREE.Vector3(k, 1, k)));
       }
+      if (p.pose === 3 && !far && c < 16) this.cans.setMatrixAt(c++, p.look === 'boy' || p.look === 'girl' ? new THREE.Matrix4().copy(m).scale(new THREE.Vector3(0.8, 0.72, 0.8)) : m);
       if (p.pose === 1 && b < 24) this.boxes.setMatrixAt(b++, new THREE.Matrix4().copy(m).multiply(new THREE.Matrix4().makeTranslation(...([0, 1.02, 0.52] as Vec3)).scale(new THREE.Vector3(0.62, 0.62, 0.62))));
     }
     for (const [bag, cnt] of [[this.meshes, n], [this.lows, nl]] as const) for (const [look, o] of bag) { o.mesh.count = cnt.get(look) ?? 0; o.mesh.visible = o.mesh.count > 0; o.mesh.instanceMatrix.needsUpdate = o.anim.needsUpdate = o.dye.needsUpdate = true; }
-    this.vest.count = v; this.boxes.count = b; this.vest.visible = v > 0; this.boxes.visible = b > 0; this.vest.instanceMatrix.needsUpdate = this.boxes.instanceMatrix.needsUpdate = true;
+    this.vest.count = v; this.boxes.count = b; this.cans.count = c; this.cans.visible = c > 0; this.cans.instanceMatrix.needsUpdate = true; this.vest.visible = v > 0; this.boxes.visible = b > 0; this.vest.instanceMatrix.needsUpdate = this.boxes.instanceMatrix.needsUpdate = true;
   }
 }

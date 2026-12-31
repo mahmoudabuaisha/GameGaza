@@ -47,6 +47,7 @@ export function loft(st: Station[], flat = false, corner = 3): THREE.BufferGeome
     const a = i * ring + k, b = i * ring + ((k + 1) % ring), c = a + ring, d = b + ring;
     idx.push(a, b, d, a, d, c);
   }
+  const body = pos.length / 3;
   for (const [e, flip] of [[0, true], [st.length - 1, false]] as const) {
     const base = pos.length / 3, s = st[e]!;
     pos.push(0, (s.y0 + s.y1) / 2, s.z);
@@ -56,7 +57,9 @@ export function loft(st: Station[], flat = false, corner = 3): THREE.BufferGeome
   let g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
+  g.setAttribute('cap', new THREE.Float32BufferAttribute(Array.from({ length: pos.length / 3 }, (_, i) => (i < body ? 0 : 1)), 1));
   if (flat) g = g.toNonIndexed(); else g = mergeVertices(g, 1e-4);
+  g.deleteAttribute('cap');
   g.computeVertexNormals();
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position!.count * 2), 2));
   return g;
@@ -73,7 +76,7 @@ export function purge(root: THREE.Object3D) {
   root.removeFromParent();
   root.traverse((o) => {
     const m = o as THREE.Mesh; m.geometry?.dispose();
-    for (const q of [m.material].flat()) if (q) { for (const v of Object.values(q)) if (v instanceof THREE.Texture) v.dispose(); q.dispose(); }
+    for (const q of [m.material].flat()) if (q) { for (const v of Object.values(q)) if (v instanceof THREE.Texture && !v.userData.shared) v.dispose(); q.dispose(); }
     if (o instanceof THREE.InstancedMesh || o instanceof THREE.BatchedMesh) o.dispose();
   });
 }

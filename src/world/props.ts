@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { Kit, loft, turned } from './build';
 import { rng } from '../core/math';
-import { crops, glow } from './textures';
+import { shelters } from './shelters';
+import { weather } from './surface';
+import { crops, glow, skirt } from './textures';
 
 interface Entry { id: number; x: number; z: number; range: number; on: boolean; near: number; far: number; low: boolean }
 /** المسافة التي يتحوّل بعدها المجسّم إلى نسخته الخفيفة. */
@@ -92,17 +94,30 @@ function fronds() {
   }
   return raw(pos, nor, uv);
 }
+/** كومة ركام: كتل إسمنت مكسّرة وبلاطات وحديد تسليح فوق تلّة خشنة. الاتساع نحو 3.4 م. */
 function rubble() {
-  const r = rng(77), k = new Kit(), base = new THREE.SphereGeometry(1, 22, 9, 0, Math.PI * 2, 0, Math.PI / 2), p = base.attributes.position!;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = Math.sin(x * 7 + z * 3) * 0.13 + Math.sin(z * 9 - x * 4) * 0.1, f = 1 + n; p.setXYZ(i, x * f * 3.4, Math.max(-0.05, y * f * 1.35 + n * 0.5 * y), z * f * 3.1); }
-  base.computeVertexNormals(); k.add(base, 0xa3978a);
-  for (let i = 0; i < 40; i++) { const a = r() * 6.283, q = 0.6 + r() * 3.3, h = Math.max(0.06, 1.25 * (1 - (q / 3.7) ** 2)), s = 0.15 + r() * 0.42; k.box(s * 1.7, s * 0.7, s * 1.2, [0xb3a797, 0x968b7d, 0xc4baa9, 0x8a6f58][i % 4]!, { p: [Math.cos(a) * q, h, Math.sin(a) * q], r: [r() * 3, r() * 3, r() * 3] }); }
-  for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.4; k.box(1.9, 0.17, 1.4, 0xb8ad9d, { p: [Math.cos(a) * 1.7, 0.95, Math.sin(a) * 1.7], r: [0.5 * Math.sin(a), a, 0.55 * Math.cos(a)] }); for (let j = 0; j < 4; j++) k.cyl(0.013, 0.013, 0.9, 0x70452c, { p: [Math.cos(a) * 1.9 + j * 0.16, 1.35, Math.sin(a) * 1.9], r: [r() * 1.4 - 0.7, 0, r() * 1.4 - 0.7] }, 4); }
+  const r = rng(77), k = new Kit(), base = new THREE.SphereGeometry(1, 20, 7, 0, Math.PI * 2, 0, Math.PI / 2), p = base.attributes.position!, bump = new Map<string, number>();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), id = `${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`; if (!bump.has(id)) bump.set(id, r()); const n = bump.get(id)!, f = 0.84 + n * 0.3 + Math.sin(x * 4 + z * 3) * 0.1;
+    p.setXYZ(i, x * f * 3.3, y < 0.01 ? -0.12 : y * (0.55 + n * 0.75), z * f * 3);
+  }
+  k.add(faceted(base), 0xa59b8d);
+  const tones = [0xb7aea0, 0x9c9386, 0xc6bdae, 0x8f867a, 0xa7826a, 0xaaa193];
+  for (let i = 0; i < 62; i++) {
+    const a = r() * 6.283, q = 0.3 + Math.sqrt(r()) * 3.7, h = Math.max(0.04, 1.05 * (1 - (q / 3.6) ** 2)), s = 0.1 + r() ** 2 * 0.62, g = new THREE.BoxGeometry(s * 1.6, s * (0.35 + r() * 0.6), s * 1.2), v = g.attributes.position!, off = Array.from({ length: 8 }, () => [r() - 0.5, r() - 0.5, r() - 0.5]);
+    for (let j = 0; j < v.count; j++) { const c = off[(v.getX(j) > 0 ? 1 : 0) + (v.getY(j) > 0 ? 2 : 0) + (v.getZ(j) > 0 ? 4 : 0)]!; v.setXYZ(j, v.getX(j) + c[0]! * s * 0.6, v.getY(j) + c[1]! * s * 0.35, v.getZ(j) + c[2]! * s * 0.6); }
+    k.add(faceted(g), tones[i % 6]!, { p: [Math.cos(a) * q, h, Math.sin(a) * q], r: [r() * 3, r() * 3, r() * 3] });
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.35 + 0.4, q = 1 + r() * 1.1, w = 1.3 + r() * 1.3, d = 0.9 + r() * 0.8; k.box(w, 0.19, d, 0xb9b0a1, { p: [Math.cos(a) * q, 0.62 + r() * 0.5, Math.sin(a) * q], r: [0.7 * Math.sin(a) + r() * 0.2, a, 0.6 * Math.cos(a)] });
+    for (let j = 0; j < 5; j++) k.cyl(0.011, 0.011, 0.6 + r() * 0.6, 0x6d4631, { p: [Math.cos(a) * (q + 0.5) + (r() - 0.5) * w * 0.6, 1.05 + r() * 0.3, Math.sin(a) * (q + 0.5) + (r() - 0.5) * 0.5], r: [r() * 2 - 1, 0, r() * 2 - 1] }, 3);
+  }
   return k.build();
 }
+function faceted(g: THREE.BufferGeometry) { const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); return q; }
 
 export function defineProps(I: Instancer) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+  const m = weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), { size: 2.2, amount: 0.6, bump: 0.012, dust: 0.3 });
   const cloth = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.95, vertexColors: true });
   const leaf = new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 });
   const palm = new THREE.MeshStandardMaterial({ map: frondTexture(), alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.85 });
@@ -114,7 +129,8 @@ export function defineProps(I: Instancer) {
   I.define('palmTrunk', tr.build(), m, 170, 0.3); I.define('palmLeaf', fronds(), palm);
   I.define('treeTrunk', new Kit().cyl(0.09, 0.17, 2.4, 0x7c674e, { p: [0, 1.2, 0] }, 8).cyl(0.05, 0.08, 1.2, 0x7c674e, { p: [0.3, 2.6, 0], r: [0, 0, -0.6] }, 6).cyl(0.05, 0.08, 1.2, 0x7c674e, { p: [-0.25, 2.6, 0.15], r: [0.3, 0, 0.6] }, 6).build(), m);
   I.define('treeLeaf', treeLeaves(), leaf);
-  I.define('rubble', rubble(), m);
+  const debris = weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }), { photo: 'debris', size: 2.4, amount: 0.95, bump: 0.05, dust: 0.35 }); I.define('rubble', rubble(), debris, 170, 0.34);
+  { const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); I.define('skirt', g, new THREE.MeshStandardMaterial({ map: skirt(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -40 }), 170); }
   // خزانات الأسطح وألواح شمسية وصحون
   I.define('tank', new Kit().add(turned([[0, 0.35], [0.5, 0.35], [0.52, 0.4], [0.52, 0.75], [0.49, 0.78], [0.52, 0.82], [0.52, 1.2], [0.42, 1.36], [0.16, 1.42], [0.15, 1.5], [0, 1.5]], 1, 14), 0xffffff).box(0.9, 0.06, 0.9, 0x8a8478, { p: [0, 0.32, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [0.35, 0.16, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [-0.35, 0.16, 0] }).build(), m, 150, 0.3);
   const sol = new Kit(); for (let i = 0; i < 3; i++) { sol.box(1.0, 0.04, 1.7, 0x1c2b46, { p: [i * 1.06 - 1.06, 0.62, 0], r: [0.5, 0, 0] }); sol.box(1.04, 0.03, 0.03, 0xc9ccd0, { p: [i * 1.06 - 1.06, 0.66, 0.02], r: [0.5, 0, 0] }); } sol.box(0.05, 1.0, 0.05, 0x9a9a96, { p: [1.3, 0.5, -0.6] }).box(0.05, 1.0, 0.05, 0x9a9a96, { p: [-1.3, 0.5, -0.6] });
@@ -141,9 +157,7 @@ export function defineProps(I: Instancer) {
   I.define('bench', new Kit().box(1.6, 0.06, 0.42, 0x8f6f49, { p: [0, 0.45, 0] }).box(1.6, 0.34, 0.05, 0x8f6f49, { p: [0, 0.78, -0.2], r: [-0.15, 0, 0] }).box(0.1, 0.45, 0.42, 0xaaa294, { p: [0.62, 0.22, 0] }).box(0.1, 0.45, 0.42, 0xaaa294, { p: [-0.62, 0.22, 0] }).build(), m, 110);
   const sw = new Kit(); for (const x of [-2.2, 2.2]) for (const s of [1, -1]) sw.cyl(0.05, 0.05, 2.7, x < 0 ? 0xc23a28 : 0x2f6fa3, { p: [x, 1.28, s * 0.55], r: [s * -0.42, 0, 0] }, 7); sw.cyl(0.055, 0.055, 4.4, 0xe0b04a, { p: [0, 2.5, 0], r: [0, 0, 1.5708] }, 7); for (const x of [-1.2, 0, 1.2]) { sw.box(0.46, 0.04, 0.22, 0x2f7d4f, { p: [x, 0.55, 0] }); for (const s of [1, -1]) sw.cyl(0.012, 0.012, 1.95, 0x77746c, { p: [x + s * 0.2, 1.52, 0] }, 4); }
   I.define('swing', sw.build(), m, 140);
-  // خيمة قماش
-  const tn = new Kit(); tn.add(loft([{ z: -2, w: 1.7, wt: 0.12, y0: 0, y1: 2.1, r: 0.05 }, { z: 2, w: 1.7, wt: 0.12, y0: 0, y1: 2.1, r: 0.05 }], true), 0xe6e0d0).box(0.9, 1.5, 0.03, 0x4a4238, { p: [0, 0.75, 2.01] });
-  I.define('tent', tn.build(), m);
+  shelters(I, m);
   // إنارة شمسية: عمود ولوح، ومصباح وبقعة ضوء على الأرض
   I.define('lamp', new Kit().cyl(0.045, 0.06, 5, 0x9aa09c, { p: [0, 2.5, 0] }, 7).box(1.5, 0.05, 0.05, 0x9aa09c, { p: [0.72, 4.85, 0] }).box(0.62, 0.04, 0.44, 0x1c2b46, { p: [0, 5.1, 0], r: [0.5, 0, 0] }).box(0.42, 0.07, 0.18, 0xd8dad4, { p: [1.42, 4.82, 0] }).build(), m, 130);
   I.define('lampPost', new Kit().cyl(0.04, 0.05, 2.9, 0x6c7272, { p: [0, 1.45, 0] }, 6).build(), m, 110);

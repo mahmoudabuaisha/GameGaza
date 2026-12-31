@@ -1,3 +1,4 @@
+import { weather } from './surface';
 import * as THREE from 'three';
 import { pick, rng, type Rng } from '../core/math';
 import type { MapData, P, Roads } from './roads';
@@ -39,6 +40,13 @@ class Quads {
     for (let i = 0; i < 4; i++) this.wall(poly[(i + 1) % 4]!, poly[i]!, y0, y1, tile, c);
     this.flat(poly, y1, tile, c); this.flat(poly, y0, tile, [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55], false);
   }
+  /** بلاطة سقف مائلة: y عند المركز، وميلان على x وz. */
+  slab(p: P[], y: number, gx: number, gz: number, th: number, c: RGB) {
+    const [cx, cz] = centroid(p), Y = (q: P) => Math.max(-0.05, y + gx * (q[0] - cx) + gz * (q[1] - cz)), from = this.pos.length;
+    this.flat(p, 1, TILE.roof, c); for (let i = from; i < this.pos.length; i += 3) this.pos[i + 1] = Y([this.pos[i]!, this.pos[i + 2]!]) + th;
+    const low = this.pos.length; this.flat(p, 1, TILE.roof, [c[0] * 0.45, c[1] * 0.43, c[2] * 0.4], false); for (let i = low; i < this.pos.length; i += 3) this.pos[i + 1] = Y([this.pos[i]!, this.pos[i + 2]!]);
+    for (let i = 0; i < p.length; i++) { const a = p[i]!, b = p[(i + 1) % p.length]!, at = this.pos.length; this.wall(b, a, 0, 1, TILE.roof, [c[0] * 0.8, c[1] * 0.78, c[2] * 0.75], 1, 0.1); for (let k = at; k < this.pos.length; k += 3) this.pos[k + 1] = Y([this.pos[k]!, this.pos[k + 2]!]) + this.pos[k + 1]! * th; }
+  }
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
@@ -50,6 +58,8 @@ export interface Clear { x: number; z: number; r: number }
 export interface RoofSpot { x: number; y: number; z: number; r: number }
 export interface Buildings { group: THREE.Group; roofs: RoofSpot[]; rubble: { x: number; z: number; s: number }[]; awnings: { x: number; y: number; z: number; h: number; w: number }[]; polys: P[][] }
 
+/** دهان الغرف من الداخل، يظهر حين تنكشف الجدران. */
+const ROOMS: RGB[] = [[0.62, 0.78, 0.8], [0.88, 0.7, 0.64], [0.72, 0.8, 0.62], [0.92, 0.84, 0.6], [0.85, 0.82, 0.78], [0.74, 0.68, 0.8]];
 const PALETTE: Record<Theme['tones'], RGB[]> = {
   city: [[1, 0.97, 0.9], [0.93, 0.87, 0.77], [0.86, 0.83, 0.78], [0.97, 0.9, 0.78], [0.8, 0.77, 0.71], [0.95, 0.86, 0.79], [0.88, 0.89, 0.86]],
   camp: [[0.82, 0.8, 0.76], [0.9, 0.86, 0.78], [0.72, 0.82, 0.84], [0.93, 0.8, 0.7], [0.78, 0.84, 0.74], [0.74, 0.71, 0.67], [0.95, 0.9, 0.74]],
@@ -111,8 +121,12 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
     const FH = 3.1, kind = r();
     if (near && kind < th.ruin && A > 60) { // مبنى مهدوم: كومة ركام وبقايا بلاطات
       out.rubble.push({ x: cx, z: cz, s: Math.min(2.2, Math.sqrt(A) / 6.5) });
-      const p = poly.map((v) => [cx + (v[0] - cx) * 0.62, cz + (v[1] - cz) * 0.62] as P);
-      slab(p, 1.1, 1.35); return;
+      const n = 2 + Math.floor(r() * 3), dir = r() * 6.28, lean = 0.07 + r() * 0.17, sink = r() * 6.28;
+      for (let k = 0; k < n; k++) { const z = 0.84 - k * 0.07, ox = Math.cos(sink) * k * 0.5, oz = Math.sin(sink) * k * 0.5, g = lean * (0.5 + k * 0.5), d = dir + (r() - 0.5) * 1.5; q.slab(poly.map((v) => [cx + (v[0] - cx) * z + ox, cz + (v[1] - cz) * z + oz] as P), 0.55 + k * 0.5 + r() * 0.12, Math.cos(d) * g, Math.sin(d) * g, 0.24, [0.88, 0.85, 0.8]); }
+      sh.flat(poly.map((v) => [cx + (v[0] - cx) * 0.8, cz + (v[1] - cz) * 0.8] as P), 0.6 + n * 0.5, TILE.roof, t);
+      if (r() < 0.6) { // زاوية بقيت واقفة
+        const i = Math.floor(r() * poly.length), e = poly[i]!, tone2: RGB = pick(r, ROOMS); for (const j of [i - 1, i + 1]) { const o = poly[(j + poly.length) % poly.length]!, L = Math.hypot(o[0] - e[0], o[1] - e[1]), k = Math.min(1, 3.3 / (L || 1)), w: P = [e[0] + (o[0] - e[0]) * k, e[1] + (o[1] - e[1]) * k], h = FH * (1 + Math.floor(r() * 2)); for (let y = 0; y < h; y += FH) { const [a, b] = j < i ? [e, w] : [w, e], top = Math.min(h, y + FH); q.wall(a, b, y, top, r() < 0.5 ? TILE.cracked : TILE.broken, t); q.wall(b, a, y, top, TILE.plain, tone2); } sh.wall(e, w, 0, h, TILE.plain, t); }
+      } return;
     }
     if (back) { // بعيد عن مسار المهمة: جدران كاملة بخامة متكررة وسترة وسطح
       const w = farAt(cx, cz), o = Math.floor(r() * 16), H = floors * FH;
@@ -122,6 +136,20 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
     const frame = near && kind < th.ruin + th.bare && floors > 1; // هيكل مكشوف الأعمدة
     const cutFrom = frame ? (r() < 0.45 ? 0 : 1 + Math.floor(r() * (floors - 1))) : floors;
     const top = floors * FH;
+    // مبنى فقد زاويته: من طابق معيّن وفوق تنكشف الغرف
+    const nb = (i: number) => { const a = poly[i]!, b = poly[(i + 1) % poly.length]!; return Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3.3)); }, N = poly.length;
+    let torn: { i: number; prev: number; kp: number; kn: number; from: number } | null = null;
+    if (near && !frame && floors > 1 && kind < th.ruin + th.bare + th.torn) { const from = Math.floor(r() * N); for (let k = 0; k < N && !torn; k++) { const i = (from + k) % N, prev = (i + N - 1) % N; if (nb(i) > 1 && nb(prev) > 1) torn = { i, prev, kp: nb(prev) > 3 ? 2 : 1, kn: nb(i) > 3 ? 2 : 1, from: 1 + Math.floor(r() * (floors - 1)) }; } }
+    let open = poly;
+    if (torn) {
+      const on = (i: number, k: number): P => { const a = poly[i]!, b = poly[(i + 1) % N]!, n = nb(i); return [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]; };
+      const A2 = on(torn.prev, nb(torn.prev) - torn.kp), B2 = on(torn.i, torn.kn), C2 = poly[torn.i]!, mid: P = [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2], to = (k: number): P => [mid[0] + (C2[0] - mid[0]) * k, mid[1] + (C2[1] - mid[1]) * k], M2 = to(-0.35);
+      const cutPoly = (k: number) => { const p = [...poly]; const j1: P = [(A2[0] + to(k)[0]) / 2 + (r() - 0.5) * 0.7, (A2[1] + to(k)[1]) / 2 + (r() - 0.5) * 0.7]; p.splice(torn!.i, 1, A2, j1, to(k), B2); return p; };
+      for (let f = torn.from; f < floors; f++) { const y = f * FH, room = pick(r, ROOMS), shade: RGB = [room[0] * 0.8, room[1] * 0.8, room[2] * 0.8]; q.wall(M2, A2, y, y + FH - 0.24, TILE.plain, room, 0.7); q.wall(B2, M2, y, y + FH - 0.24, TILE.plain, shade, 0.7); slab(cutPoly(-0.1 + r() * 0.6), y - 0.24, y); }
+      open = cutPoly(r() * 0.4); slab(open, top - 0.24, top);
+      q.slab([A2, to(0.9), B2], torn.from * FH - 1.3, (to(0.9)[0] - mid[0]) * -0.16, (to(0.9)[1] - mid[1]) * -0.16, 0.22, [0.88, 0.85, 0.8]);
+      out.rubble.push({ x: C2[0] + (cx - C2[0]) * 0.02, z: C2[1] + (cz - C2[1]) * 0.02, s: 0.42 });
+    }
     for (let i = 0; i < poly.length; i++) {
       const p0 = poly[i]!, p1 = poly[(i + 1) % poly.length]!, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
       if (L < 0.4) continue;
@@ -133,7 +161,8 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
       const blank = !street && L < 7 && r() < 0.35, colBase = pick(r, [TILE.shutter, TILE.curtain, TILE.twin, TILE.ac] as const);
       for (let b = 0; b < bays; b++) {
         const a = at(b), c = at(b + 1), stair = bays > 2 && b === bays >> 1 && !street && r() < 0.5;
-        for (let f = 0; f < floors; f++) {
+        const gone = torn && ((i === torn.prev && b >= bays - torn.kp) || (i === torn.i && b < torn.kn)) ? torn.from : 99;
+        for (let f = 0; f < Math.min(floors, gone); f++) {
           const y0 = f * FH, y1 = y0 + FH;
           if (f >= cutFrom) { // في الهيكل المكشوف يبقى بعض الجدران فقط
             if (r() < 0.32) { const e = y1 - (r() < 0.4 ? 1.7 : 0.22); q.wall(c, a, y0, e, r() < 0.3 ? TILE.blockHole : TILE.block, [0.95, 0.93, 0.9], 0.85); sh.wall(c, a, y0, e, TILE.plain, t); }
@@ -170,23 +199,23 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
       if (frame) for (let b = 0; b < bays; b++) { const a = at(b); q.box(a[0] - nx * 0.2, a[1] - nz * 0.2, [nx, nz], 0.19, 0.19, cutFrom * FH, top, [0.9, 0.87, 0.82]); sh.wall([a[0] - 0.19, a[1] - 0.19], [a[0] + 0.19, a[1] + 0.19], cutFrom * FH, top, TILE.plain, t); }
       if (cutFrom > 0) sh.wall(p1, p0, 0, cutFrom * FH + (frame ? 0 : 0.85), TILE.plain, t);
       // سترة السطح
-      if (!frame) { const pr = 0.85; q.wall(p1, p0, top, top + pr, TILE.plain, t); q.wall([p0[0] - nx * 0.18, p0[1] - nz * 0.18], [p1[0] - nx * 0.18, p1[1] - nz * 0.18], top, top + pr, TILE.plain, [t[0] * 0.8, t[1] * 0.8, t[2] * 0.8]); q.flat([p0, p1, [p1[0] - nx * 0.18, p1[1] - nz * 0.18], [p0[0] - nx * 0.18, p0[1] - nz * 0.18]], top + pr, TILE.roof, t); }
+      if (!frame) { const pr = 0.85, p0 = torn && i === torn.i ? at(torn.kn) : poly[i]!, p1 = torn && i === torn.prev ? at(bays - torn.kp) : poly[(i + 1) % poly.length]!; q.wall(p1, p0, top, top + pr, TILE.plain, t); q.wall([p0[0] - nx * 0.18, p0[1] - nz * 0.18], [p1[0] - nx * 0.18, p1[1] - nz * 0.18], top, top + pr, TILE.plain, [t[0] * 0.8, t[1] * 0.8, t[2] * 0.8]); q.flat([p0, p1, [p1[0] - nx * 0.18, p1[1] - nz * 0.18], [p0[0] - nx * 0.18, p0[1] - nz * 0.18]], top + pr, TILE.roof, t); }
     }
     if (frame) for (let f = Math.max(1, cutFrom); f <= floors; f++) slab(poly, f * FH - 0.24, f * FH);
     else {
-      q.flat(poly, top + 0.02, TILE.roof, t); sh.flat(poly, top + 0.02, TILE.roof, t);
+      q.flat(open, top + 0.02, TILE.roof, t); sh.flat(open, top + 0.02, TILE.roof, t);
       if (near) {
-        if (A > 80 && r() < 0.6) { const e = poly[1]!, d = Math.hypot(e[0] - poly[0]![0], e[1] - poly[0]![1]) || 1; const v: P = [(e[0] - poly[0]![0]) / d, (e[1] - poly[0]![1]) / d]; q.box(cx, cz, v, 1.7, 1.5, top, top + 2.5, t, r() < 0.5 ? TILE.lattice : TILE.plain); sh.box(cx, cz, v, 1.7, 1.5, top, top + 2.5, t, TILE.plain); }
+        if (!torn && A > 80 && r() < 0.6) { const e = poly[1]!, d = Math.hypot(e[0] - poly[0]![0], e[1] - poly[0]![1]) || 1; const v: P = [(e[0] - poly[0]![0]) / d, (e[1] - poly[0]![1]) / d]; q.box(cx, cz, v, 1.7, 1.5, top, top + 2.5, t, r() < 0.5 ? TILE.lattice : TILE.plain); sh.box(cx, cz, v, 1.7, 1.5, top, top + 2.5, t, TILE.plain); }
         out.roofs.push({ x: cx + (poly[0]![0] - cx) * 0.55, y: top, z: cz + (poly[0]![1] - cz) * 0.55, r: Math.sqrt(A) / 2 });
       }
     }
     function slab(p: P[], y0: number, y1: number) { const c: RGB = [0.92, 0.89, 0.84]; for (let i = 0; i < p.length; i++) q.wall(p[(i + 1) % p.length]!, p[i]!, y0, y1, TILE.roof, c); q.flat(p, y1, TILE.roof, c); sh.flat(p, y1, TILE.roof, c); q.flat(p, y0, TILE.roof, [0.5, 0.47, 0.43], false); }
   }
 
-  const mat = new THREE.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: 0.94, ...(lit && { emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: 1.1 }) }), sm = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75, vertexColors: true });
+  const mat = weather(new THREE.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: 0.94, ...(lit && { emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: 1.1 }) }), { size: 7, amount: 0.75, bump: detail ? 0.026 : 0, dust: 0.55 }), sm = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75, vertexColors: true });
   for (const q of chunks.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), mat); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   for (const q of casts.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), castOnly); m.castShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
-  const fm = mat.clone(); fm.map = farWall(facade); if (lit) fm.emissiveMap = farWall(lit);
+  const fm = mat.clone(); fm.onBeforeCompile = mat.onBeforeCompile; fm.customProgramCacheKey = mat.customProgramCacheKey; fm.map = farWall(facade); if (lit) fm.emissiveMap = farWall(lit);
   for (const q of farQ.values()) { const m = new THREE.Mesh(q.geometry(), fm); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   if (signQ.pos.length) { const m = new THREE.Mesh(signQ.geometry(), sm); m.matrixAutoUpdate = false; out.group.add(m); }
   return out;
