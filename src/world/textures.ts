@@ -163,6 +163,15 @@ export function pothole() {
   for (let i = 0; i < 90; i++) { const a = r() * 6.28, q = 20 + r() * 90; g.fillStyle = pick(r, ['#8d7f6b', '#4a4137', '#b09b7a']); g.beginPath(); g.arc(128 + Math.cos(a) * q, 128 + Math.sin(a) * q, 1 + r() * 3.4, 0, 7); g.fill(); }
   return tex(c, false);
 }
+/** بركة ماء: حافة طين رطب وسطح يعكس لون السماء. */
+export function puddle() {
+  const c = canvas(256), g = c.getContext('2d')!;
+  const blob = (q: number, f: string | CanvasGradient) => { g.fillStyle = f; g.beginPath(); for (let i = 0; i <= 28; i++) { const a = (i / 28) * 6.283, k = q * (0.84 + 0.12 * Math.sin(a * 2 + 0.6) + 0.08 * Math.sin(a * 5 + 2)); g.lineTo(128 + Math.cos(a) * k, 128 + Math.sin(a) * k); } g.closePath(); g.fill(); };
+  g.filter = 'blur(6px)'; blob(116, 'rgba(92,76,56,.75)'); g.filter = 'blur(2px)'; blob(98, '#4f4a42');
+  const w = g.createLinearGradient(40, 40, 210, 220); w.addColorStop(0, '#8ea3ad'); w.addColorStop(0.55, '#5d7079'); w.addColorStop(1, '#a9b6b8'); blob(90, w);
+  g.filter = 'blur(3px)'; g.strokeStyle = 'rgba(235,242,240,.55)'; g.lineWidth = 3; for (const q of [30, 52]) { g.beginPath(); g.ellipse(118, 122, q * 1.2, q * 0.7, 0.4, 0.3, 2.6); g.stroke(); } g.filter = 'none';
+  return tex(c, false);
+}
 export function soft(inner = 1) {
   const c = canvas(64), g = c.getContext('2d')!, q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   q.addColorStop(0, `rgba(255,255,255,${inner})`); q.addColorStop(0.45, `rgba(255,255,255,${inner * 0.45})`); q.addColorStop(1, 'rgba(255,255,255,0)');

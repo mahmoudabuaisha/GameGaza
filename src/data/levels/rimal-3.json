@@ -1,0 +1,22 @@
+{
+  "id": "rimal-3",
+  "line": "rimal",
+  "map": "rimal",
+  "timeOfDay": "sunset",
+  "aid": "milk",
+  "families": 11,
+  "parTime": 245,
+  "seed": 97,
+  "vehicle": "pickup",
+  "trailer": "open",
+  "cargo": {"milk": 12},
+  "depot": [-215, 492],
+  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
+  "stops": [{"at": [-379, 132], "families": 5, "nameKey": "stop.rimal3.a", "speaker": "umSaeed"}, {"at": [-83, 219], "families": 6, "nameKey": "stop.rimal3.b", "speaker": "abuNabil"}],
+  "potholes": 30,
+  "puddles": 0,
+  "traffic": 6,
+  "crossings": 5,
+  "quick": false,
+  "festive": false
+}

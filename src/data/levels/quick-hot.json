@@ -1,0 +1,22 @@
+{
+  "id": "quick-hot",
+  "line": "rimal",
+  "map": "rimal",
+  "timeOfDay": "noon",
+  "aid": "hot",
+  "families": 5,
+  "parTime": 160,
+  "seed": 37,
+  "vehicle": "pickup",
+  "trailer": "insulated",
+  "cargo": {"pot": 9},
+  "depot": [-215, 492],
+  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
+  "stops": [{"at": [-30, 272], "families": 5, "nameKey": "stop.quick.hot", "speaker": "umSaeed"}],
+  "potholes": 14,
+  "puddles": 0,
+  "traffic": 6,
+  "crossings": 2,
+  "quick": true,
+  "festive": false
+}

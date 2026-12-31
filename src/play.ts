@@ -4,6 +4,7 @@ import '@fontsource-variable/readex-pro/wght.css';
 import './ui/styles/game.css';
 import { Sound } from './core/audio';
 import { loadSave } from './core/save';
+import { nextMission } from './gameplay/progress';
 import type { MapData } from './world/roads';
 import type { LevelData } from './world/world';
 import { UI } from './ui/ui';
@@ -19,12 +20,13 @@ async function main() {
   try {
     ui.progress(0.15);
     // كل خط يُحمّل وحده عند الحاجة
-    const [{ Game }, map, level, names] = await Promise.all([import('./gameplay/game'), import('./data/maps/rimal.json'), import('./data/levels/rimal-1.json'), import('./data/strings.ar'), document.fonts.load('40px Rakkas', 'مخزن'), document.fonts.load('16px "Readex Pro Variable"', 'مخزن')]);
-    ui.progress(0.5, 'بنرتّب الشوارع…'); await tick();
-    const lv = { ...level.default, stops: level.default.stops.map((s) => ({ ...s, name: names.STOPS[s.nameKey as keyof typeof names.STOPS] })) } as unknown as LevelData;
-    const game = new Game(canvas, map.default as unknown as MapData, lv, save, ui, sound);
-    ui.progress(0.65, 'بنشغّل الموتور…'); await tick();
-    game.build(); ui.attach(game); ui.progress(1); await tick(); game.toMenu();
+    const [{ Game }, names] = await Promise.all([import('./gameplay/game'), import('./data/strings.ar'), document.fonts.load('40px Rakkas', 'مخزن'), document.fonts.load('16px "Readex Pro Variable"', 'مخزن')]);
+    const levels = import.meta.glob<{ default: unknown }>('./data/levels/*.json'), maps = import.meta.glob<{ default: unknown }>('./data/maps/*.json');
+    const game = new Game(canvas, async (id) => {
+      const raw = (await levels[`./data/levels/${id}.json`]!()).default as Omit<LevelData, 'stops'> & { stops: (LevelData['stops'][number] & { nameKey: keyof typeof names.STOPS })[] };
+      return { level: { ...raw, stops: raw.stops.map((s) => ({ ...s, name: names.STOPS[s.nameKey] })) }, map: (await maps[`./data/maps/${raw.map}.json`]!()).default as MapData };
+    }, save, ui, sound);
+    await game.open(nextMission(save), (p, t) => ui.progress(p, t)); ui.attach(game); await tick(); game.toMenu();
     if (new URLSearchParams(location.search).has('dev')) (await import('./dev/autopilot')).install(game);
     let last = performance.now();
     const loop = (t: number) => { requestAnimationFrame(loop); const dt = Math.min(0.25, (t - last) / 1000); last = t; if ((window as { __hold?: boolean }).__hold) return; game.frame(dt); };

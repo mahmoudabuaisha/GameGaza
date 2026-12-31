@@ -20,12 +20,12 @@ export function wheelGeometry() {
   return k.build();
 }
 
-const seam = 0x8f8d86, dark = 0x1f1e1d, chrome = 0xb9b8b2;
-function lamp(k: Kit, x: number, y: number, z: number, w: number, h: number, c: number, d = 0.06) { k.rbox(w + 0.05, h + 0.05, d * 0.8, 0.02, 0x5b5953, { p: [x, y, z - Math.sign(z) * 0.01] }).rbox(w, h, d, 0.02, c, { p: [x, y, z] }); }
+export const seam = 0x8f8d86, dark = 0x1f1e1d, chrome = 0xb9b8b2;
+export function lamp(k: Kit, x: number, y: number, z: number, w: number, h: number, c: number, d = 0.06) { k.rbox(w + 0.05, h + 0.05, d * 0.8, 0.02, 0x5b5953, { p: [x, y, z - Math.sign(z) * 0.01] }).rbox(w, h, d, 0.02, c, { p: [x, y, z] }); }
 
 /** البكب الأبيض: أصل الإحداثيات عند المحور الخلفي على الأرض، والمقدمة نحو ‎+z. */
-export function pickup() {
-  const W = 0.93, white = 0xeceae2;
+export function pickup(white = 0xeceae2) {
+  const W = 0.93;
   const body = new Kit(), top = new Kit(), glassKit = new Kit(), cabin = new Kit();
   const nose: Station[] = [
     { z: 0.95, w: W, wt: 0.9, y0: 0.42, y1: 1.12, r: 0.09 }, { z: 1.5, w: W, wt: 0.9, y0: 0.4, y1: 1.12, r: 0.09 }, { z: 2.35, w: W, wt: 0.88, y0: 0.4, y1: 1.11, r: 0.1 },
@@ -107,30 +107,8 @@ export function cockpit() {
   return { shell: k.build(), wheel: w.build() };
 }
 
-/** مقطورة خشبية مكشوفة: الأصل عند المفصل، والجسم نحو ‎-z. */
+/** أرضية التحميل: مشتركة بين كل المقطورات ذات الشبكة. */
 export const DECK = { y: 0.78, front: -1.18, cellW: 0.6, cellL: 0.66, cellH: 0.42 } as const;
-export function trailer() {
-  const k = new Kit(), wood = [0xa9845a, 0x9a7850, 0xb28e63, 0x8f6f49], frame = 0x1f6b62;
-  const L = 5 * DECK.cellL + 0.12, z0 = DECK.front, mid = z0 - L / 2, W = 0.96;
-  for (let i = 0; i < 9; i++) k.box(0.2, 0.05, L, wood[i % 4]!, { p: [-0.86 + i * 0.215, DECK.y - 0.03, mid] });
-  for (const s of [1, -1]) {
-    k.box(0.09, 0.13, L + 0.05, frame, { p: [s * (W - 0.02), DECK.y - 0.12, mid] });
-    for (let r = 0; r < 2; r++) k.box(0.035, 0.15, L, r ? 0xc7a24a : wood[(r + 2) % 4]!, { p: [s * W, DECK.y + 0.12 + r * 0.21, mid] });
-    for (let i = 0; i <= 3; i++) k.box(0.06, 0.52, 0.06, frame, { p: [s * (W + 0.03), DECK.y + 0.16, z0 - 0.05 - (i * (L - 0.1)) / 3] });
-    k.box(0.05, 0.05, 1.35, frame, { p: [s * 0.36, 0.6, -0.66], r: [0, s * 0.52, 0] });
-    k.box(0.3, 0.035, 0.95, 0x2a2725, { p: [s * 0.98, 0.79, -2.95] }).box(0.3, 0.14, 0.035, 0x2a2725, { p: [s * 0.98, 0.73, -2.48], r: [0.5, 0, 0] }).box(0.3, 0.14, 0.035, 0x2a2725, { p: [s * 0.98, 0.73, -3.42], r: [-0.5, 0, 0] });
-    k.box(0.14, 0.1, 0.03, 0xb3231c, { p: [s * 0.8, 0.64, z0 - L - 0.05] });
-    for (let i = 0; i < 6; i++) k.box(0.012, 0.05, 0.13, i % 2 ? 0xd8d2c2 : 0xb3231c, { p: [s * (W + 0.03), DECK.y - 0.12, z0 - 0.3 - i * 0.56] });
-  }
-  for (const z of [z0, z0 - L]) for (let r = 0; r < 2; r++) k.box(W * 2, 0.15, 0.035, r ? 0xc7a24a : wood[1]!, { p: [0, DECK.y + 0.12 + r * 0.21, z] });
-  k.box(0.1, 0.1, 0.5, frame, { p: [0, 0.56, -0.2] }).cyl(0.07, 0.07, 0.12, 0x5f5b54, { p: [0, 0.58, 0] }).cyl(0.045, 0.045, 1.95, dark, { p: [0, 0.37, -2.95], r: [0, 0, Math.PI / 2] }, 8);
-  // درجة أبو العبد الخلفية ودرابزينها
-  k.box(1.3, 0.05, 0.46, 0x7d7a72, { p: [0, 0.52, z0 - L - 0.27] });
-  for (const x of [-0.6, 0.6]) k.box(0.05, 0.3, 0.05, frame, { p: [x, 0.65, z0 - L - 0.06] });
-  for (const x of [-0.62, 0.62]) k.cyl(0.022, 0.022, 1.1, frame, { p: [x, DECK.y + 0.5, z0 - L - 0.03] }, 8);
-  k.cyl(0.022, 0.022, 1.26, frame, { p: [0, DECK.y + 1.04, z0 - L - 0.03], r: [0, 0, Math.PI / 2] }, 8);
-  return k.build();
-}
 /** مركز خلية الشبكة في إحداثيات المقطورة. x=0 يمين الشاشة عند النظر من الخلف = يسار المقطورة. */
 export const cellPos = (x: number, y: number, z: number): [number, number, number] => [(1 - x) * DECK.cellW, DECK.y + z * DECK.cellH, DECK.front - 0.06 - (y + 0.5) * DECK.cellL];
 
@@ -140,15 +118,36 @@ export function itemGeometry(kind: ItemKind) {
     k.box(0.55, 0.38, 0.6, card, { p: [0, 0.2, 0] }).box(0.09, 0.386, 0.606, 0xe3d3b0, { p: [0, 0.2, 0] });
     for (const s of [1, -1]) k.box(0.012, 0.2, 0.34, 0xf3f0e6, { p: [s * 0.276, 0.2, 0] }).box(0.014, 0.05, 0.24, 0x12766f, { p: [s * 0.277, 0.25, 0] }).box(0.014, 0.025, 0.2, 0x8a8577, { p: [s * 0.277, 0.16, 0] });
     k.box(0.3, 0.2, 0.012, 0xf3f0e6, { p: [0, 0.2, -0.303] }).box(0.2, 0.05, 0.014, 0x12766f, { p: [0, 0.25, -0.304] });
-  } else if (kind === 'rice') {
+  } else if (kind === 'rice' || kind === 'flour') {
+    const fl = kind === 'flour';
     const st = (z: number, w: number, h: number): Station => ({ z, w, y0: 0.01, y1: h, r: 0.14 });
-    k.add(loft([st(-0.63, 0.1, 0.16), st(-0.58, 0.22, 0.27), st(-0.45, 0.27, 0.35), st(0, 0.28, 0.38), st(0.45, 0.27, 0.35), st(0.58, 0.22, 0.27), st(0.63, 0.1, 0.16)], false, 4), 0xeeeadd);
-    for (const z of [-0.36, 0.36]) k.add(loft([st(z - 0.03, 0.279, 0.372), st(z + 0.03, 0.279, 0.372)], false, 4), 0x2c6aa0);
-    k.box(0.26, 0.012, 0.42, 0x2f7d4f, { p: [0, 0.383, 0] }).box(0.16, 0.014, 0.26, 0xf4e9c6, { p: [0, 0.385, 0] });
+    k.add(loft([st(-0.63, 0.1, 0.16), st(-0.58, 0.22, 0.27), st(-0.45, 0.27, 0.35), st(0, 0.28, 0.38), st(0.45, 0.27, 0.35), st(0.58, 0.22, 0.27), st(0.63, 0.1, 0.16)], false, 4), fl ? 0xf7f3e6 : 0xeeeadd);
+    for (const z of [-0.36, 0.36]) k.add(loft([st(z - 0.03, 0.279, 0.372), st(z + 0.03, 0.279, 0.372)], false, 4), fl ? 0xb8432f : 0x2c6aa0);
+    k.box(0.26, 0.012, 0.42, fl ? 0xb8432f : 0x2f7d4f, { p: [0, 0.383, 0] }).box(0.16, 0.014, 0.26, 0xf4e9c6, { p: [0, 0.385, 0] });
     for (const s of [1, -1]) k.box(0.05, 0.02, 0.05, 0xb8264f, { p: [0, 0.1, s * 0.66] });
   } else if (kind === 'oil') {
     k.box(0.55, 0.2, 0.6, 0xc99e6b, { p: [0, 0.11, 0] }).box(0.556, 0.07, 0.606, 0xb8264f, { p: [0, 0.12, 0] });
     for (let i = 0; i < 6; i++) { const x = (i % 2) * 0.25 - 0.125, z = Math.floor(i / 2) * 0.19 - 0.19; k.cyl(0.075, 0.08, 0.26, 0xdca41f, { p: [x, 0.21, z] }, 10).cyl(0.025, 0.07, 0.06, 0xe4b23a, { p: [x, 0.36, z] }, 10).cyl(0.026, 0.026, 0.04, 0x2f7d4f, { p: [x, 0.4, z] }, 8); }
+  } else if (kind === 'pot') {
+    // حافظة وجبات معدنية بغطاء ومقابض
+    k.cyl(0.27, 0.26, 0.3, 0xb9bcb8, { p: [0, 0.16, 0] }, 18).cyl(0.275, 0.275, 0.03, 0x0f6d67, { p: [0, 0.2, 0] }, 18).cyl(0.2, 0.28, 0.05, 0xd2d4cf, { p: [0, 0.335, 0] }, 18).cyl(0.035, 0.045, 0.04, 0x2a2725, { p: [0, 0.375, 0] }, 8);
+    for (const s of [1, -1]) k.box(0.04, 0.05, 0.16, 0x2a2725, { p: [s * 0.27, 0.27, 0] }).box(0.03, 0.12, 0.05, 0x8f928e, { p: [0, 0.28, s * 0.272] });
+  } else if (kind === 'bread' || kind === 'veg') {
+    // صندوق بلاستيك مفتوح تظهر محتوياته
+    const c = kind === 'bread' ? 0x3a6f9c : 0x3f8a57;
+    k.box(0.55, 0.03, 0.6, c, { p: [0, 0.02, 0] });
+    for (const s of [1, -1]) { for (const y of [0.09, 0.19]) k.box(0.02, 0.07, 0.6, c, { p: [s * 0.265, y, 0] }).box(0.55, 0.07, 0.02, c, { p: [0, y, s * 0.29] }); for (const z of [0.28, -0.28, 0]) k.box(0.03, 0.24, 0.04, c, { p: [s * 0.262, 0.13, z] }); }
+    if (kind === 'bread') for (let l = 0; l < 3; l++) for (let i = 0; i < 4; i++) k.cyl(0.115, 0.12, 0.035, [0xe2b878, 0xd6a35f, 0xedcb92][(i + l) % 3]!, { p: [(i % 2 ? 0.125 : -0.125) + l * 0.008, 0.14 + l * 0.05, i > 1 ? 0.14 : -0.14], r: [0.06 * (l - 1), 0, 0.05 * (i % 2 ? 1 : -1)] }, 12);
+    else { k.box(0.5, 0.16, 0.54, 0x5c4a33, { p: [0, 0.1, 0] }); for (let i = 0; i < 20; i++) { const x = (i % 4) * 0.125 - 0.19, z = Math.floor(i / 4) * 0.118 - 0.235, t = Math.floor(i / 4); if (t < 2) k.ball(0.066, 0xc93a26, { p: [x, 0.23, z] }, 8, 5).cyl(0.012, 0.012, 0.015, 0x3f7a3a, { p: [x, 0.295, z] }, 5); else if (t === 2) k.ball(0.055, 0x3f1f3f, { p: [x, 0.23, z], s: [1, 0.9, 1.3] }, 8, 5); else k.add(turned([[0, -0.07], [0.034, -0.05], [0.038, 0], [0.034, 0.05], [0, 0.07]], 1, 7), 0x4f8f3e, { p: [x, 0.22, z], r: [1.57, i, 0], s: 1.15 }); } }
+  } else if (kind === 'milk') {
+    k.box(0.55, 0.24, 0.6, 0xe9e4d6, { p: [0, 0.13, 0] }).box(0.556, 0.09, 0.606, 0x4a90b8, { p: [0, 0.1, 0] });
+    for (let i = 0; i < 6; i++) { const x = (i % 2) * 0.25 - 0.125, z = Math.floor(i / 2) * 0.19 - 0.19; k.cyl(0.082, 0.082, 0.13, 0xf4f1e8, { p: [x, 0.3, z] }, 12).cyl(0.084, 0.084, 0.05, 0x4a90b8, { p: [x, 0.3, z] }, 12).cyl(0.084, 0.084, 0.02, 0xc9a23f, { p: [x, 0.373, z] }, 12); }
+  } else if (kind === 'gift') {
+    k.box(0.54, 0.34, 0.58, 0x176f69, { p: [0, 0.18, 0] }).box(0.56, 0.06, 0.6, 0x0f5a55, { p: [0, 0.34, 0] }).box(0.09, 0.382, 0.606, 0xe0a93a, { p: [0, 0.192, 0] }).box(0.566, 0.382, 0.09, 0xe0a93a, { p: [0, 0.192, 0] });
+    for (const s of [1, -1]) k.add(new THREE.TorusGeometry(0.06, 0.02, 5, 10), 0xe0a93a, { p: [s * 0.06, 0.4, 0], r: [0.9, s * 0.6, 0] });
+    for (let i = 0; i < 4; i++) k.box(0.05, 0.05, 0.008, 0xf4e3b4, { p: [(i % 2 ? 1 : -1) * 0.16, 0.12 + Math.floor(i / 2) * 0.12, -0.292], r: [0, 0, 0.785] });
+  } else if (kind === 'water') {
+    k.box(0.01, 0.01, 0.01, 0x3b7ea6);
   } else {
     k.box(0.55, 0.07, 0.6, card, { p: [0, 0.045, 0] });
     for (let l = 0; l < 2; l++) for (let i = 0; i < 9; i++) { const p: [number, number, number] = [(i % 3) * 0.175 - 0.175, 0.11 + l * 0.17, Math.floor(i / 3) * 0.19 - 0.19]; k.cyl(0.08, 0.08, 0.15, [0xb23a2c, 0xc9bfa6, 0x3d7a54][(i + l) % 3]!, { p }, 10).cyl(0.082, 0.082, 0.02, 0xd4d2ca, { p: [p[0], p[1] + 0.075, p[2]] }, 10); }
@@ -158,7 +157,8 @@ export function itemGeometry(kind: ItemKind) {
 
 // ---- مركبات الشارع ----
 export type TrafficKind = 'sedan' | 'van' | 'tuktuk';
-export function trafficModel(kind: TrafficKind) {
+export function trafficModel(kind: TrafficKind, parked = true) {
+  const wheels = parked ? fixedWheels : () => {};
   const k = new Kit(), g = new Kit(), c = 0xffffff; // الأبيض يُصبغ بلون كل نسخة
   if (kind === 'sedan') {
     k.add(loft([{ z: -2.15, w: 0.78, y0: 0.42, y1: 0.85, r: 0.1 }, { z: -2.0, w: 0.85, y0: 0.32, y1: 0.95, r: 0.12 }, { z: -1.2, w: 0.87, y0: 0.28, y1: 0.98, r: 0.12 }, { z: 0.9, w: 0.87, y0: 0.28, y1: 0.95, r: 0.12 }, { z: 1.85, w: 0.84, y0: 0.32, y1: 0.82, r: 0.13 }, { z: 2.1, w: 0.76, y0: 0.42, y1: 0.7, r: 0.09 }], false, 4), c);
@@ -182,13 +182,13 @@ export function trafficModel(kind: TrafficKind) {
     k.rbox(1.24, 0.07, 1.3, 0.03, c, { p: [0, 1.8, 0.35] }).box(1.24, 0.06, 1.4, 0x6c6963, { p: [0, 0.68, -0.85] }).box(1.24, 0.32, 0.04, c, { p: [0, 0.86, -1.52] }).rbox(0.9, 0.3, 0.3, 0.05, 0x3c3733, { p: [0, 0.78, 0.05] });
     k.rbox(0.5, 0.36, 0.5, 0.05, 0x9c6b3e, { p: [0.25, 0.9, -0.7] }).rbox(0.45, 0.3, 0.5, 0.08, 0x5d8a4a, { p: [-0.28, 0.87, -1.05] });
     // السائق
-    k.add(turned([[0.15, 0.72], [0.19, 0.95], [0.2, 1.2], [0.08, 1.35]], 0.7), 0x3f5f78, { p: [0, 0.1, 0.18] }).ball(0.105, 0xb98a62, { p: [0, 1.56, 0.2] }).ball(0.11, 0x2a2019, { p: [0, 1.59, 0.18] });
+    if (parked) k.add(turned([[0.15, 0.72], [0.19, 0.95], [0.2, 1.2], [0.08, 1.35]], 0.7), 0x3f5f78, { p: [0, 0.1, 0.18] }).ball(0.105, 0xb98a62, { p: [0, 1.56, 0.2] }).ball(0.11, 0x2a2019, { p: [0, 1.59, 0.18] });
     lamp(k, 0, 0.82, 1.2, 0.16, 0.16, 0xfff3d2);
     g.box(0.9, 0.5, 0.02, 0xffffff, { p: [0, 1.42, 0.93], r: [-0.18, 0, 0] });
-    k.cyl(0.26, 0.26, 0.12, 0x24211f, { p: [0, 0.27, 1.05], r: [0, 0, Math.PI / 2] }, 14); wheels(k, 0.6, -0.85, -0.85, 0.28);
+    if (parked) k.cyl(0.26, 0.26, 0.12, 0x24211f, { p: [0, 0.27, 1.05], r: [0, 0, Math.PI / 2] }, 14); wheels(k, 0.6, -0.85, -0.85, 0.28);
   }
   return { body: k.build(), glass: g.build() };
 }
-function wheels(k: Kit, x: number, a: number, b: number, r: number) {
+function fixedWheels(k: Kit, x: number, a: number, b: number, r: number) {
   for (const z of new Set([a, b])) for (const s of [1, -1]) k.cyl(r + 0.07, r + 0.07, 0.03, dark, { p: [s * (x + 0.08), r + 0.05, z], r: [0, 0, Math.PI / 2] }, 16).cyl(r, r, 0.2, 0x24211f, { p: [s * x, r, z], r: [0, 0, Math.PI / 2] }, 16).cyl(r * 0.6, r * 0.55, 0.22, 0xa9a69d, { p: [s * x, r, z], r: [0, 0, Math.PI / 2] }, 12);
 }

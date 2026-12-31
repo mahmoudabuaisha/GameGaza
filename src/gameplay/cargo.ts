@@ -38,7 +38,7 @@ export const above = (items: Item[], it: Item) => {
 };
 /** لا يُرفع صنف فوقه غيره. */
 export const canLift = (items: Item[], it: Item) => it.placed && above(items, it).length === 0;
-export const crushed = (items: Item[], it: Item) => ITEMS[it.kind].fragile && above(items, it).some((o) => ITEMS[o.kind].kg >= 25);
+export const crushed = (items: Item[], it: Item) => ITEMS[it.kind].fragile && above(items, it).some((o) => ITEMS[o.kind].kg >= ITEMS[it.kind].crush);
 
 export function loadOf(items: Item[]): Load {
   let m = 0, f = 0, s = 0, c = 0;
@@ -56,24 +56,43 @@ export function loadOf(items: Item[]): Load {
 }
 
 export type Shock = { type: 'bump' | 'corner' | 'brake' | 'crash' | 'spill'; force: number };
+/** حماية الحمولة من المقطورة والترقيات والمركبة؛ 1 يعني دون حماية. */
+export interface Care { bump: number; wet: number; fall: number; cool: number; fresh: number }
+export const BARE: Care = { bump: 1, wet: 1, fall: 1, cool: 1, fresh: 1 };
 /** يوزّع الصدمة على الأصناف: الهش والعالي والمحشور تحت الثقيل يتأذّى أكثر. */
-export function damage(items: Item[], s: Shock): number {
+export function damage(items: Item[], s: Shock, c: Care = BARE): number {
   let total = 0;
   const base = { bump: 0.062, corner: 0.02, brake: 0.02, crash: 0.09, spill: 0.3 }[s.type];
   for (const it of items) {
     if (!it.placed) continue;
-    const top = above(items, it).length === 0;
-    if (s.type === 'spill' && !(top && it.z > 0)) continue;
-    let k = ITEMS[it.kind].fragile ? 1.8 : 0.7;
+    const spec = ITEMS[it.kind], top = above(items, it).length === 0;
+    if (s.type === 'spill' && !(top && it.z > 0) && it.kind !== 'water') continue;
+    let k = s.type === 'corner' || s.type === 'brake' ? spec.lean : s.type === 'bump' ? spec.bump * c.bump : spec.fragile ? 1.8 : it.kind === 'water' ? 0.4 : 0.7;
     k *= 1 + it.z * 0.3;
     if (crushed(items, it)) k *= 2.2;
     if (s.type === 'bump' && it.y >= 3) k *= 1.25; // المؤخرة تقفز أكثر
+    if (it.kind === 'veg' && top) k *= 0.55 + 1.1 * c.fall; // الصف العلوي يتطاير إن لم يمسكه قفص
+    if (s.type === 'spill') k *= c.fall;
+    if (it.kind === 'veg' || it.kind === 'milk') k *= c.fresh;
     const d = Math.min(it.health, base * k * Math.max(0, s.force));
     it.health -= d;
     total += d;
   }
   return total;
 }
+/** ماء على الحمولة: الصف السفلي في المؤخرة أقرب للعجلات. */
+export function soak(items: Item[], force: number, c: Care = BARE): number {
+  let total = 0;
+  for (const it of items) { if (!it.placed) continue; const d = Math.min(it.health, 0.045 * ITEMS[it.kind].wet * force * c.wet * (it.y >= 2 ? 1.2 : 0.7) * (it.z ? 0.6 : 1)); it.health -= d; total += d; }
+  return total;
+}
+/** الوجبة تبقى ممتازة فوق 60 درجة من 100، ثم تنزل قيمتها مع البرودة. */
+export const HOT = 80;
+export function chill(items: Item[], heat: number, dt: number) { if (heat < HOT) for (const it of items) if (it.placed && it.kind === 'pot') it.health = clamp(it.health - (1 - heat / HOT) * 0.02 * dt, 0, 1); }
+
+/** خزان الماء: لا شبكة، بل نسبة تعبئة. الأقل من الحاجة لا يكفي العائلات. */
+export const TANK = { max: 720, need: 0.6 } as const;
+export function tankLoad(fill: number): Load { return { mass: TANK.max * fill, front: 0.12, side: 0, cg: 0.95 + fill * 0.22, fluid: clamp(3.4 * (1 - fill) + 0.08, 0, 1) }; }
 export const SPOILED = 0.45;
 export const condition = (items: Item[]) => (items.length ? items.reduce((s, i) => s + i.health, 0) / items.length : 1);
 export const spoiled = (items: Item[]) => items.filter((i) => i.health < SPOILED).length;

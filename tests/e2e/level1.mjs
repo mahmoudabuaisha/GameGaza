@@ -12,24 +12,25 @@ async function play(w, h, touch) {
   const tag = `${w}x${h}`, ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), p = await ctx.newPage(), errors = [];
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); }); p.on('pageerror', (e) => errors.push(String(e.stack)));
   p.setDefaultTimeout(60000);
-  const shot = (n) => p.screenshot({ path: `${out}/${n}-${tag}.png` }), click = (s) => (touch ? p.tap(s) : p.click(s)), frames = (n) => p.evaluate((n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n);
+  const shot = (n) => p.screenshot({ path: `${out}/${n}-${tag}.png` }), click = (s) => (touch ? p.tap(s) : p.click(s)), frames = (n) => p.evaluate((n) => new Promise((r) => { window.__hold = false; const f = () => (n-- > 0 ? requestAnimationFrame(f) : ((window.__hold = true), r())); f(); }), n);
   // الاختبار يوقف الرسم أثناء تسريع المحاكاة ويعيده قبل اللقطات
   const ev = (f, a) => p.evaluate(f, a);
   await p.addInitScript(() => localStorage.setItem('be-human-aid', JSON.stringify({ settings: { quality: 'medium' } })));
   await p.goto(`${url}?dev`); await p.waitForFunction(() => window.__aid); await frames(12);
-  await shot('1-menu'); await click('[data-s=menu] .tape'); await frames(8); await p.waitForTimeout(800); await shot('2-paper');
+  await shot('1-menu'); await click('[data-s=menu] .tape'); await frames(14); await shot('2-paper');
   await click('[data-s=paper] .tape'); await frames(12);
   // تحميل يدوي: اختيار شوال ثم نقرة على المقطورة
   await click('.good[data-k=rice]'); const c = await ev(() => window.__aid.game.cellScreen(1, 1)); if (touch) await p.touchscreen.tap(c.x, c.y); else await p.mouse.click(c.x, c.y); await frames(3);
   assert.equal(await ev(() => window.__aid.game.items.filter((i) => i.placed && i.kind === 'rice').length), 1, 'لم يوضع الشوال بالنقر');
   assert.equal(await p.isDisabled('#go'), true); await shot('3-loading'); await click('[data-a=auto]'); await frames(3); await click('#go'); await frames(3);
   // قيادة حقيقية بالمدخلات
+  await ev(() => { window.__hold = false; });
   if (touch) { const b = await p.locator('[data-btn=gas]').boundingBox(), s = await ctx.newCDPSession(p), t = { x: b.x + b.width / 2, y: b.y + b.height / 2 }; await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [t] }); await p.waitForFunction(() => window.__aid.game.body.v > 1.5); await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
   else { await p.keyboard.down('ArrowUp'); await p.waitForFunction(() => window.__aid.game.body.v > 1.5); await p.keyboard.up('ArrowUp'); }
   for (let leg = 0; leg < 2; leg++) {
     await ev((s) => window.__aid.run(s), leg ? 24 : 34); await frames(8); await shot(`4-drive${leg}`);
     if (!leg) { await click('[data-a=camera]'); await frames(6); await shot('5-cockpit'); await click('[data-a=camera]'); }
-    const st = await ev(() => { window.__hold = true; const s = window.__aid.run(240); window.__hold = false; return s; }); assert.equal(st, 'serve', `لم تصل المحطة ${leg + 1}`);
+    const st = await ev(() => { return window.__aid.run(240); }); assert.equal(st, 'serve', `لم تصل المحطة ${leg + 1}`);
     await ev(() => { while (!window.__aid.game.family) window.__aid.game.step(); }); await frames(10); await shot(`6-serve${leg}`);
     for (let i = 0; i < 6; i++) {
       await ev(() => { let n = 0; while (!window.__aid.game.family && n++ < 400) window.__aid.game.step(); }); await p.waitForSelector('.parcel:not([disabled])');
@@ -38,7 +39,8 @@ async function play(w, h, touch) {
     }
     await ev(() => { let n = 0; while (window.__aid.game.state === 'serve' && n++ < 600) window.__aid.game.step(); });
   }
-  await p.waitForSelector('[data-s=report].on'); await frames(8); await p.waitForTimeout(700); await shot('8-report');
+  if (await ev(() => window.__aid.game.state) === 'extra') { await frames(4); await click('[data-a=send]'); }
+  await p.waitForSelector('[data-s=report].on'); await frames(14); await shot('8-report');
   const r = await ev(() => ({ total: +document.querySelector('.tot b').textContent, served: window.__aid.game.served, correct: window.__aid.game.correct, trust: Math.round(window.__aid.game.trust), sec: Math.round(window.__aid.game.seconds), save: JSON.parse(localStorage.getItem('be-human-aid')).stars['rimal-1'], ...window.__aid.game.stats }));
   assert.equal(r.served, 12); assert.equal(r.correct, 11); assert.ok(r.total >= 50 && r.total <= 100); assert.equal(r.save.best, r.total);
   // لا نص مقطوع ولا عناصر خارج الشاشة في كل الشاشات

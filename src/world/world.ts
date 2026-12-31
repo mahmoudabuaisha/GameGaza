@@ -3,21 +3,24 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LIGHT } from '../config/balance';
 import { BRAND } from '../config/brand';
 import { pick, rng } from '../core/math';
+import type { AidType, ItemKind } from '../data/aid';
+import type { TrailerId, VehicleId } from '../data/vehicles';
 import type { Tier } from '../core/quality';
 import type { Pothole } from '../vehicles/physics';
 import { makeBuildings, type Clear } from './buildings';
 import { makeGround } from './ground';
+import { purge } from './build';
 import { Crowd, type Person } from './people';
 import { defineProps, Instancer } from './props';
 import { Path, SHOULDER, type MapData, type P, Roads } from './roads';
-import { facades, label, pothole, signs, soft } from './textures';
+import { facades, label, pothole, puddle, signs, soft } from './textures';
 import { itemGeometry, trafficModel } from '../vehicles/models';
 
 export interface StopData { at: P; families: number; name: string; speaker: string }
 export interface LevelData {
-  id: string; line: string; map: string; timeOfDay: 'morning'; parTime: number; seed: number;
-  cargo: Record<string, number>; depot: P; landmark: { type: 'garden'; at: P; radius: number };
-  stops: StopData[]; potholes: number; traffic: number; crossings: number;
+  id: string; line: string; map: string; timeOfDay: keyof typeof LIGHT; aid: AidType; vehicle: VehicleId; trailer: TrailerId; quick: boolean; festive: boolean; families: number; parTime: number; seed: number;
+  cargo: Partial<Record<ItemKind, number>>; depot: P; landmark: { type: 'garden'; at: P; radius: number };
+  stops: StopData[]; potholes: number; puddles: number; traffic: number; crossings: number;
 }
 /** نقطة على المسار مع اتجاه السير واتجاه اليمين. */
 export interface Pose { x: number; z: number; dx: number; dz: number; rx: number; rz: number; h: number; hw: number }
@@ -91,7 +94,7 @@ export class World {
 
     // ---- الأدوات والنباتات
     const I = this.props, { m: matte } = defineProps(I), pane = new THREE.MeshStandardMaterial({ color: 0x27343a, roughness: 0.15, metalness: 0.3 });
-    for (const kind of ['sedan', 'van'] as const) { const m = trafficModel(kind); I.define(`p_${kind}`, m.body, matte, 120); I.define(`g_${kind}`, m.glass, pane, 120); }
+    for (const kind of ['sedan', 'van'] as const) { const m = trafficModel(kind); I.define(`p_${kind}`, m.body, matte, 120, 0.2); I.define(`g_${kind}`, m.glass, pane, 120); }
     for (const b of built.roofs) {
       if (r() < 0.75) for (let i = 0; i < 1 + Math.floor(r() * 3); i++) I.put('tank', b.x + (i - 1) * 1.25, b.y, b.z + (r() - 0.5), r() * 6, 1, pick(r, [0x23211f, 0x2b5f93, 0xd9d6cc, 0x23211f]));
       if (r() < 0.35 && b.r > 4.5) I.put('solar', b.x + 1, b.y, b.z + 2.6, 0);
@@ -159,20 +162,25 @@ export class World {
     stopPoses.forEach((p, i) => this.sites.push(this.makeSite(p, stopS[i]! - 6, center(p, 6.6), level.stops[i]!.name, r)));
 
     // ---- الحفر
-    const spacing = (this.trip - 40) / level.potholes, near = (s: number) => stopS.some((q) => Math.abs(q - 6 - s) < 18);
-    const hg: number[] = [], hu: number[] = [];
-    for (let i = 0; i < level.potholes; i++) {
-      const s = 40 + (i + 0.2 + r() * 0.6) * spacing; if (near(s) || s > this.trip - 6) continue;
-      const q = this.pose(s), off = (r() * 1.5 - 0.55) * q.hw * 0.62, rad = 0.55 + r() * 0.45;
-      const x = q.x + q.rx * off, z = q.z + q.rz * off;
-      this.holes.push({ x, z, r: rad, depth: 0.7 + r() * 0.7 });
-      const a = r() * 6, k = rad * 1.45, cs = Math.cos(a) * k, sn = Math.sin(a) * k;
-      const v = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => [x + u! * cs - w! * sn, z + u! * sn + w! * cs]);
-      for (const k2 of [0, 2, 1, 0, 3, 2]) { hg.push(v[k2]![0]!, 0.04, v[k2]![1]!); hu.push(k2 === 1 || k2 === 2 ? 1 : 0, k2 > 1 ? 1 : 0); }
-    }
-    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(hg, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(hu, 2)); pg.computeVertexNormals();
-    const pm = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ map: pothole(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -60 }));
-    pm.receiveShadow = true; pm.renderOrder = -5; pm.frustumCulled = false; this.group.add(pm);
+    const near = (s: number) => stopS.some((q) => Math.abs(q - 6 - s) < 18);
+    const strew = (n: number, wet: boolean, tex: THREE.Texture) => {
+      const spacing = (this.trip - 40) / Math.max(1, n), hg: number[] = [], hu: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const s = 40 + (i + 0.2 + r() * 0.6) * spacing; if (near(s) || s > this.trip - 6) continue;
+        const q = this.pose(s), off = (r() * 1.5 - 0.55) * q.hw * 0.62, rad = wet ? 1.1 + r() * 0.7 : 0.55 + r() * 0.45;
+        const x = q.x + q.rx * off, z = q.z + q.rz * off;
+        if (wet && this.holes.some((h) => Math.hypot(h.x - x, h.z - z) < h.r + rad + 0.4)) continue;
+        this.holes.push({ x, z, r: rad, depth: 0.7 + r() * 0.7, wet });
+        const a = r() * 6, k = rad * 1.45, cs = Math.cos(a) * k, sn = Math.sin(a) * k;
+        const v = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => [x + u! * cs - w! * sn, z + u! * sn + w! * cs]);
+        for (const k2 of [0, 2, 1, 0, 3, 2]) { hg.push(v[k2]![0]!, 0.04, v[k2]![1]!); hu.push(k2 === 1 || k2 === 2 ? 1 : 0, k2 > 1 ? 1 : 0); }
+      }
+      if (!hg.length) return;
+      const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(hg, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(hu, 2)); pg.computeVertexNormals();
+      const pm = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: wet ? 0.08 : 1, envMapIntensity: wet ? 2.4 : 1, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -60 }));
+      pm.receiveShadow = true; pm.renderOrder = -5; pm.frustumCulled = false; this.group.add(pm);
+    };
+    strew(level.potholes, false, pothole()); if (level.puddles) strew(level.puddles, true, puddle());
 
     // ---- مارّة على الأرصفة، وعابرون ينتظرون قبل قطع الشارع
     for (let i = 0; i < tier.walkers; i++) {
@@ -227,6 +235,7 @@ export class World {
     roof.computeVertexNormals(); const rm = new THREE.Mesh(roof, new THREE.MeshStandardMaterial({ color: 0x93a09f, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide })); rm.castShadow = true; rm.position.z = -0.75; g.add(rm);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ color: 0xa79d8d, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.05, 3); floor.receiveShadow = true; g.add(floor);
     const s = this.board(7.6, 1.35, [{ text: `مخزن ${BRAND.org}`, size: 104 }], BRAND.colorCss, '#f3f5f0'); s.position.set(0, 4.85, 4.75); g.add(s);
+    if (this.level.festive) { this.lanterns(g, [-8, 4.3, 5], [0, 4.1, 5.2], 12); this.lanterns(g, [0, 4.1, 5.2], [8, 4.3, 5], 12); }
     this.group.add(g); g.updateMatrixWorld(true);
     const put = (n: string, x: number, y: number, z: number, h = 0, k = 1, col?: number) => { const v = g.localToWorld(new THREE.Vector3(x, y, z)); this.props.put(n, v.x, v.y, v.z, h + g.rotation.y, k, col); };
     for (let x = 0; x < 9; x++) for (let z = 0; z < 3; z++) for (let y = 0; y < 5 - z; y++) put('crate', -4.8 + x * 0.6 + (x > 4 ? 4.6 : 0), 0.06 + y * 0.38, -3.7 + z * 0.65, 0, 1);
@@ -241,6 +250,7 @@ export class World {
     const pole = new THREE.CylinderGeometry(0.045, 0.045, 2.8, 8), pm = new THREE.MeshStandardMaterial({ color: 0x9a7850 });
     for (const x of [-3.3, 3.3]) for (const z of [-2, 2]) { const m = new THREE.Mesh(pole, pm); m.position.set(x, 1.4, z); m.castShadow = true; g.add(m); }
     const b = this.board(4.6, 0.68, [{ text: `نقطة توزيع ${name}`, size: 92, color: BRAND.colorCss }], '#f3f5f0', BRAND.colorCss); b.position.set(0, 3.2, 2.2); g.add(b);
+    if (this.level.festive) { this.lanterns(g, [-3.4, 2.75, 2.3], [3.4, 2.75, 2.3], 11); this.lanterns(g, [-3.3, 2.7, -1.9], [3.3, 2.7, 2], 10); for (const x of [-7.5, 7.5]) this.lanterns(g, [x * 0.45, 2.8, 2], [x, 3.6, 4.2], 6); }
     const t = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.8), new THREE.MeshStandardMaterial({ color: 0x9a7850 })); t.position.set(-1.6, 0.8, 0.9); t.castShadow = true; g.add(t);
     const sk = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.72, 0.7), new THREE.MeshStandardMaterial({ color: BRAND.color, roughness: 0.9 })); sk.position.set(-1.6, 0.41, 0.9); g.add(sk);
     this.group.add(g); g.updateMatrixWorld(true);
@@ -248,6 +258,15 @@ export class World {
     for (let i = 0; i < 9; i++) { const v = at(1.2 + (i % 3) * 0.62, -0.9 + Math.floor(i / 6) * 0.65); this.props.put('crate', v.x, (Math.floor(i / 3) % 2) * 0.38, v.z, g.rotation.y); }
     const per = (look: 'crewMan' | 'crewWoman', x: number, z: number, dye: number) => { const v = at(x, z), q = this.crowd.add(r, look, v.x, v.z, g.rotation.y); q.dye.set(dye); return q; };
     return { s, pose: this.lane(s), center: c, crew: { samar: per('crewWoman', -1.6, 0.1, 0x8a5a4a), hamoudeh: per('crewMan', 1.0, 1.2, 0x4a5d73), layan: per('crewWoman', 2.6, 0.9, 0x6d5a78) } };
+  }
+  /** حبال فوانيس للعيد: مصابيح ملونة على سلك متدلٍّ. */
+  private lanterns(g: THREE.Group, a: [number, number, number], b: [number, number, number], n: number) {
+    const cols = [0xe2574c, 0xf0b43c, 0x3fa58d, 0x5b86c9], parts: THREE.BufferGeometry[] = [], pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * 0.45; pts.push(new THREE.Vector3(x, y, z)); if (i === 0 || i === n) continue;
+      for (const [r0, r1, h, dy, c] of [[0.05, 0.1, 0.06, -0.1, 0x5a4326], [0.1, 0.075, 0.18, -0.22, cols[i % 4]!], [0.075, 0.03, 0.05, -0.335, 0x5a4326]] as const) { const q = new THREE.CylinderGeometry(r0, r1, h, 6).toNonIndexed(); q.translate(x, y + dy, z); const k = new THREE.Color(c); q.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: q.attributes.position!.count }, () => k.toArray()).flat(), 3)); parts.push(q); }
+    }
+    g.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.16, roughness: 0.5 })), new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3a342d })));
   }
   private makeGarden(c: P, R: number, r: () => number) {
     const I = this.props, ok = (x: number, z: number, m = 3) => this.roads.nearest(x, z, true)!.d > m;
@@ -259,6 +278,11 @@ export class World {
     for (let i = 0; i < 4; i++) { const a = i * 1.7 + 1, x = c[0] + Math.cos(a) * R * 0.6, z = c[1] + Math.sin(a) * R * 0.6; if (ok(x, z)) this.crowd.add(r, pick(r, ['woman', 'elder', 'man'] as const), x, z, r() * 6); }
   }
 
+  /** يحرّر ذاكرة كرت الشاشة عند تبديل المهمة. */
+  dispose() {
+    purge(this.group);
+    this.sun.shadow.map?.dispose();
+  }
   setZone(site: Site | null) {
     this.zone.visible = !!site;
     if (site) { this.zone.position.set(site.pose.x, 0, site.pose.z); this.zone.rotation.y = site.pose.h; }

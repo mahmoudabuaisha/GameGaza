@@ -3,14 +3,14 @@ import type { P } from '../world/roads';
 
 export interface VehicleSpec {
   wheelbase: number; hitch: number; front: number; rear: number; width: number;
-  mass: number; engine: number; maxSpeed: number; maxSteer: number; brake: number; grip: number; stability: number;
+  mass: number; engine: number; maxSpeed: number; maxSteer: number; brake: number; grip: number; stability: number; cap?: number; perk?: string;
 }
 export interface TrailerSpec {
   /** المسافة من المفصل إلى محور المقطورة */
   length: number; front: number; rear: number; width: number; mass: number; maxAngle: number;
 }
 /** خلاصة ترتيب الحمولة، تؤثر مباشرة في السحب والثبات. */
-export interface Load { mass: number; front: number; side: number; cg: number }
+export interface Load { mass: number; front: number; side: number; cg: number; /** مقدار حرية السائل في الخزان، 0 صلب */ fluid?: number }
 export interface DriveInput { steer: number; gas: number; brake: number; reverse: number }
 export interface Surroundings {
   push(x: number, z: number): P | null;
@@ -23,12 +23,12 @@ export interface Body {
   roll: number; rollV: number; pitch: number; pitchV: number;
   tRoll: number; tRollV: number; tPitch: number; tPitchV: number;
   /** نسبة خطر انقلاب المقطورة، 1 يعني رفع العجلات */
-  tip: number; jack: boolean; hit: number; offroad: number;
+  tip: number; /** إزاحة الماء داخل الخزان: ‎+1 يسارًا */ slosh: number; sloshV: number; jack: boolean; hit: number; offroad: number;
 }
 
 export const newBody = (x: number, z: number, h: number): Body => ({
   x, z, h, v: 0, steer: 0, th: h, lat: 0, long: 0, roll: 0, rollV: 0, pitch: 0, pitchV: 0,
-  tRoll: 0, tRollV: 0, tPitch: 0, tPitchV: 0, tip: 0, jack: false, hit: 0, offroad: 0,
+  tRoll: 0, tRollV: 0, tPitch: 0, tPitchV: 0, tip: 0, slosh: 0, sloshV: 0, jack: false, hit: 0, offroad: 0,
 });
 export const STEP = 1 / 60;
 
@@ -45,16 +45,16 @@ export function local(x: number, z: number, h: number, fwd: number, left: number
 
 export function stepBody(b: Body, s: VehicleSpec, t: TrailerSpec, load: Load, inp: DriveInput, w: Surroundings, dt = STEP) {
   const v0 = b.v, av = Math.abs(v0);
-  const mass = s.mass + t.mass + load.mass;
+  const mass = s.mass + t.mass + load.mass, over = clamp((load.mass - (s.cap ?? 1e9)) / (s.cap ?? 1), 0, 1), fluid = load.fluid ?? 0;
   // --- التوجيه: يضيق مع السرعة حتى تبقى القيادة سلسة ولا تنقلب من لمسة
-  const limit = Math.min(s.maxSteer, Math.atan((s.wheelbase * s.grip) / Math.max(1, v0 * v0)));
+  const limit = Math.min(s.maxSteer, Math.atan((s.wheelbase * s.grip * (1 - fluid * 0.12)) / Math.max(1, v0 * v0)));
   const target = clamp(inp.steer, -1, 1) * limit;
   const rate = (Math.abs(target) < Math.abs(b.steer) ? 3.4 : 1.9) * dt;
   b.steer += clamp(target - b.steer, -rate, rate);
 
   // --- القوى الطولية
-  b.offroad = w.soft(b.x, b.z);
-  const traction = clamp(1 + load.front * 0.28, 0.7, 1.2) * (1 - b.offroad * 0.35);
+  b.offroad = w.soft(b.x, b.z) * (s.perk === 'mud' ? 0.35 : 1);
+  const traction = clamp(1 + load.front * 0.28, 0.7, 1.2) * (1 - b.offroad * 0.35) * (1 - over * 0.45);
   let f = 0;
   if (inp.gas > 0 && v0 > -0.3) f += inp.gas * s.engine * traction * clamp(1.15 - v0 / s.maxSpeed, 0, 1);
   if (inp.reverse > 0 && inp.gas <= 0) {
@@ -63,7 +63,7 @@ export function stepBody(b: Body, s: VehicleSpec, t: TrailerSpec, load: Load, in
   }
   if (inp.gas > 0 && v0 <= -0.3) f += s.brake * mass * 0.7;
   let a = f / mass;
-  const resist = (inp.brake > 0 ? inp.brake * s.brake : 0) + 0.28 + av * 0.045 + av * av * 0.0025 + b.offroad * av * 0.35;
+  const resist = (inp.brake > 0 ? inp.brake * s.brake * (1 - over * 0.25) : 0) + 0.28 + av * 0.045 + av * av * 0.0025 + b.offroad * av * 0.35;
   const dv = resist * dt;
   b.v += a * dt;
   if (Math.abs(b.v) <= dv && f === 0) b.v = 0;
@@ -74,11 +74,11 @@ export function stepBody(b: Body, s: VehicleSpec, t: TrailerSpec, load: Load, in
   const yaw = (b.v * Math.tan(b.steer)) / s.wheelbase;
   const phi0 = wrap(b.h - b.th);
   const tyaw = (b.v * Math.sin(phi0) - s.hitch * yaw * Math.cos(phi0)) / t.length;
-  const hm = b.h + yaw * dt * 0.5;
+  const push = b.slosh * fluid * 0.05 * clamp(b.v / 6, -1, 1), hm = b.h + yaw * dt * 0.5;
   b.x += Math.sin(hm) * b.v * dt;
   b.z += Math.cos(hm) * b.v * dt;
   b.h += yaw * dt;
-  b.th += tyaw * dt;
+  b.th += (tyaw + push) * dt;
   b.jack = false;
   const phi = wrap(b.h - b.th);
   if (Math.abs(phi) > t.maxAngle) {
@@ -120,9 +120,12 @@ export function stepBody(b: Body, s: VehicleSpec, t: TrailerSpec, load: Load, in
   spring(b, 'pitch', 'pitchV', -b.long * 0.011, 60, 8, dt);
   const tLat = b.v * tyaw;
   const track = t.width * 0.5;
+  // الماء بندول بطيء: يتأخر عن اللفة ثم يرتد، فيدفع المقطورة بعد انتهائها
+  if (fluid > 0) { b.sloshV += (-12 * b.slosh - 0.9 * b.sloshV - tLat * 1.9 * fluid) * dt; b.slosh = clamp(b.slosh + b.sloshV * dt, -1, 1); if (Math.abs(b.slosh) === 1) b.sloshV *= -0.2; } else b.slosh = b.sloshV = 0;
+  const side = clamp(load.side + b.slosh * fluid * 0.8, -1, 1);
   // الميل الجانبي للحمولة يقرّب المقطورة من الانقلاب في اتجاه واحد
-  b.tip = damp(b.tip, Math.abs((tLat * load.cg) / (9.81 * track * 0.85) - load.side * 0.5), 9, dt);
-  spring(b, 'tRoll', 'tRollV', tLat * 0.014 * (0.6 + load.cg) - load.side * 0.035, 45, 6, dt);
+  b.tip = damp(b.tip, Math.abs((tLat * load.cg) / (9.81 * track * 0.85) - side * 0.5), 9, dt);
+  spring(b, 'tRoll', 'tRollV', tLat * 0.014 * (0.6 + load.cg) - side * 0.035, 45, 6, dt);
   spring(b, 'tPitch', 'tPitchV', load.front * 0.012 - b.long * 0.006, 50, 7, dt);
 }
 type K = 'roll' | 'pitch' | 'tRoll' | 'tPitch';
@@ -131,10 +134,10 @@ function spring(b: Body, p: K, v: `${K}V`, target: number, k: number, c: number,
   b[p] = clamp(b[p] + b[v] * dt, -0.22, 0.22);
 }
 
-export interface Pothole { x: number; z: number; r: number; depth: number; in?: number }
+export interface Pothole { x: number; z: number; r: number; depth: number; in?: number; /** بركة ماء: ترشّ بدل أن تخبط */ wet?: boolean }
 /** يرجع شدة الخبطة الجديدة ونصيب الحمولة منها (عجلات المقطورة فقط)، ويهز التعليق. */
-export function hitPotholes(b: Body, s: VehicleSpec, t: TrailerSpec, holes: Pothole[]): { force: number; cargo: number } {
-  const out = { force: 0, cargo: 0 };
+export function hitPotholes(b: Body, s: VehicleSpec, t: TrailerSpec, holes: Pothole[]): { force: number; cargo: number; splash: number } {
+  const out = { force: 0, cargo: 0, splash: 0 };
   const [ax, az] = trailerAxle(b, s, t);
   const hw = s.width / 2 - 0.12, tw = t.width / 2;
   const wheels: [number, number, number, number, boolean][] = [];
@@ -149,7 +152,8 @@ export function hitPotholes(b: Body, s: VehicleSpec, t: TrailerSpec, holes: Poth
       if (Math.hypot(x - h.x, z - h.z) > h.r) return;
       mask |= 1 << i;
       if ((h.in ?? 0) & (1 << i)) return;
-      const force = h.depth * clamp((Math.abs(b.v) - 1.2) / 8, 0, 1.6);
+      if (h.wet) out.splash = Math.max(out.splash, clamp((Math.abs(b.v) - 1.5) / 7, 0, 1.4));
+      const force = (h.wet ? 0.25 : 1) * h.depth * clamp((Math.abs(b.v) - 1.2) / 8, 0, 1.6);
       if (tr) { b.tRollV += Math.sign(side) * force * -1.5; b.tPitchV += force * 0.8; }
       else { b.rollV += Math.sign(side) * force * -1.2; b.pitchV += end * force * 0.9; }
       if (tr) out.cargo = Math.max(out.cargo, force);

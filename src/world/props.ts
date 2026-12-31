@@ -2,13 +2,33 @@ import * as THREE from 'three';
 import { Kit, loft, turned } from './build';
 import { rng } from '../core/math';
 
-interface Entry { id: number; x: number; z: number; range: number; on: boolean }
+interface Entry { id: number; x: number; z: number; range: number; on: boolean; near: number; far: number; low: boolean }
+/** المسافة التي يتحوّل بعدها المجسّم إلى نسخته الخفيفة. */
+const LOD = 48;
+/** نسخة خفيفة للبعيد: تُدمج الرؤوس المتقاربة في خلايا، وتُحذف المثلثات التي انطوت. */
+export function coarse(g: THREE.BufferGeometry, cell: number) {
+  const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position!, n = P.count, cells = new Map<string, [number, number, number, number]>(), keys: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = `${Math.round(x / cell)},${Math.round(y / cell)},${Math.round(z / cell)}`, c = cells.get(k); keys.push(k);
+    if (c) { c[0] += x; c[1] += y; c[2] += z; c[3]++; } else cells.set(k, [x, y, z, 1]);
+  }
+  const keep: number[] = [], seen = new Set<string>();
+  for (let i = 0; i < n; i += 3) { const t = [keys[i]!, keys[i + 1]!, keys[i + 2]!]; if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2]) continue; const id = [...t].sort().join('|'); if (seen.has(id)) continue; seen.add(id); keep.push(i, i + 1, i + 2); }
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(src.attributes)) {
+    const size = a.itemSize, arr = new Float32Array(keep.length * size);
+    keep.forEach((v, j) => { if (name === 'position') { const c = cells.get(keys[v]!)!; for (let k = 0; k < 3; k++) arr[j * 3 + k] = c[k]! / c[3]; } else for (let k = 0; k < size; k++) arr[j * size + k] = a.getComponent(v, k); });
+    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+  }
+  if (g.index) out.setIndex([...keep.keys()]);
+  return out;
+}
 /** كل الأدوات ذات الخامة الواحدة في BatchedMesh واحد: استدعاء رسم واحد مع استبعاد البعيد وما خارج الكاميرا. */
 export class Instancer {
   group = new THREE.Group();
-  private defs = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material; range: number; all: { m: THREE.Matrix4; x: number; z: number; c: THREE.Color }[] }>();
+  private defs = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material; range: number; low: THREE.BufferGeometry | null; all: { m: THREE.Matrix4; x: number; z: number; c: THREE.Color }[] }>();
   private sets: { mesh: THREE.BatchedMesh; list: Entry[] }[] = [];
-  define(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, range = 170) { this.defs.set(name, { geo, mat, range, all: [] }); }
+  define(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, range = 170, cell = 0) { this.defs.set(name, { geo, mat, range, low: cell ? coarse(geo, cell) : null, all: [] }); }
   put(name: string, x: number, y: number, z: number, h = 0, s: number | [number, number, number] = 1, color: THREE.ColorRepresentation = 0xffffff) {
     const sc = typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s);
     this.defs.get(name)!.all.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h), sc), x, z, c: new THREE.Color(color) });
@@ -17,13 +37,13 @@ export class Instancer {
     const byMat = new Map<THREE.Material, typeof this.defs extends Map<string, infer D> ? D[] : never>();
     for (const d of this.defs.values()) if (d.all.length) byMat.set(d.mat, [...(byMat.get(d.mat) ?? []), d]);
     for (const [mat, ds] of byMat) {
-      const mesh = new THREE.BatchedMesh(ds.reduce((n, d) => n + d.all.length, 0), ds.reduce((n, d) => n + d.geo.attributes.position!.count, 0), 0, mat), list: Entry[] = [];
-      for (const d of ds) { const g = mesh.addGeometry(d.geo); for (const a of d.all) { const id = mesh.addInstance(g); mesh.setMatrixAt(id, a.m); mesh.setColorAt(id, a.c); list.push({ id, x: a.x, z: a.z, range: d.range, on: true }); } }
+      const mesh = new THREE.BatchedMesh(ds.reduce((n, d) => n + d.all.length, 0), ds.reduce((n, d) => n + d.geo.attributes.position!.count + (d.low?.attributes.position!.count ?? 0), 0), ds.reduce((n, d) => n + (d.geo.index?.count ?? 0) + (d.low?.index?.count ?? 0), 0), mat), list: Entry[] = [];
+      for (const d of ds) { const g = mesh.addGeometry(d.geo), far = d.low ? mesh.addGeometry(d.low) : g; for (const a of d.all) { const id = mesh.addInstance(g); mesh.setMatrixAt(id, a.m); mesh.setColorAt(id, a.c); list.push({ id, x: a.x, z: a.z, range: d.range, on: true, near: g, far, low: false }); } }
       mesh.castShadow = shadows && !mat.transparent; mesh.receiveShadow = true; mesh.sortObjects = false; mesh.frustumCulled = false; this.group.add(mesh); this.sets.push({ mesh, list });
     }
   }
   update(x: number, z: number, scale: number) {
-    for (const s of this.sets) for (const e of s.list) { const R = e.range * scale, on = (e.x - x) ** 2 + (e.z - z) ** 2 < R * R; if (on !== e.on) { e.on = on; s.mesh.setVisibleAt(e.id, on); } }
+    for (const s of this.sets) for (const e of s.list) { const R = e.range * scale, d = (e.x - x) ** 2 + (e.z - z) ** 2, on = d < R * R, low = d > (LOD * scale) ** 2; if (on !== e.on) { e.on = on; s.mesh.setVisibleAt(e.id, on); } if (on && low !== e.low) { e.low = low; if (e.near !== e.far) s.mesh.setGeometryIdAt(e.id, low ? e.far : e.near); } }
   }
 }
 
@@ -86,12 +106,12 @@ export function defineProps(I: Instancer) {
   for (let i = 0; i < 17; i++) { const y = 0.1 + i * 0.385, w = 0.2 - i * 0.004; prof.push([w + 0.045, y + 0.3], [w, y + 0.33]); }
   tr.add(turned(prof, 1, 9), 0x8d7455); tr.ball(0.3, 0x7f6a45, { p: [0, 6.55, 0], s: [1, 1.1, 1] });
   for (let i = 0; i < 4; i++) tr.ball(0.16, 0xb5702c, { p: [Math.cos(i * 1.6) * 0.42, 6.1, Math.sin(i * 1.6) * 0.42], s: [1, 1.8, 1] }, 7, 5);
-  I.define('palmTrunk', tr.build(), m); I.define('palmLeaf', fronds(), palm);
+  I.define('palmTrunk', tr.build(), m, 170, 0.3); I.define('palmLeaf', fronds(), palm);
   I.define('treeTrunk', new Kit().cyl(0.09, 0.17, 2.4, 0x7c674e, { p: [0, 1.2, 0] }, 8).cyl(0.05, 0.08, 1.2, 0x7c674e, { p: [0.3, 2.6, 0], r: [0, 0, -0.6] }, 6).cyl(0.05, 0.08, 1.2, 0x7c674e, { p: [-0.25, 2.6, 0.15], r: [0.3, 0, 0.6] }, 6).build(), m);
   I.define('treeLeaf', treeLeaves(), leaf);
-  I.define('rubble', rubble(), m);
+  I.define('rubble', rubble(), m, 170, 0.35);
   // خزانات الأسطح وألواح شمسية وصحون
-  I.define('tank', new Kit().add(turned([[0, 0.35], [0.5, 0.35], [0.52, 0.4], [0.52, 0.75], [0.49, 0.78], [0.52, 0.82], [0.52, 1.2], [0.42, 1.36], [0.16, 1.42], [0.15, 1.5], [0, 1.5]], 1, 14), 0xffffff).box(0.9, 0.06, 0.9, 0x8a8478, { p: [0, 0.32, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [0.35, 0.16, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [-0.35, 0.16, 0] }).build(), m, 150);
+  I.define('tank', new Kit().add(turned([[0, 0.35], [0.5, 0.35], [0.52, 0.4], [0.52, 0.75], [0.49, 0.78], [0.52, 0.82], [0.52, 1.2], [0.42, 1.36], [0.16, 1.42], [0.15, 1.5], [0, 1.5]], 1, 14), 0xffffff).box(0.9, 0.06, 0.9, 0x8a8478, { p: [0, 0.32, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [0.35, 0.16, 0] }).box(0.07, 0.32, 0.8, 0x8a8478, { p: [-0.35, 0.16, 0] }).build(), m, 150, 0.3);
   const sol = new Kit(); for (let i = 0; i < 3; i++) { sol.box(1.0, 0.04, 1.7, 0x1c2b46, { p: [i * 1.06 - 1.06, 0.62, 0], r: [0.5, 0, 0] }); sol.box(1.04, 0.03, 0.03, 0xc9ccd0, { p: [i * 1.06 - 1.06, 0.66, 0.02], r: [0.5, 0, 0] }); } sol.box(0.05, 1.0, 0.05, 0x9a9a96, { p: [1.3, 0.5, -0.6] }).box(0.05, 1.0, 0.05, 0x9a9a96, { p: [-1.3, 0.5, -0.6] });
   I.define('solar', sol.build(), m, 120);
   I.define('dish', new Kit().add(new THREE.SphereGeometry(0.5, 12, 5, 0, 6.284, 0, 0.85), 0xbfbcb3, { p: [0, 0.85, 0.35], r: [-1.9, 0, 0], s: [1, 0.7, 1] }).cyl(0.03, 0.03, 0.8, 0x85827a, { p: [0, 0.4, 0] }, 6).build(), cloth, 80);
@@ -103,7 +123,7 @@ export function defineProps(I: Instancer) {
   const veg = [0xc23a28, 0xe08a2c, 0x5d8a3a, 0xe3c545, 0x6e3a63, 0x3f7a3f];
   for (let i = 0; i < 6; i++) { const cx = (i % 3) * 0.64 - 0.64, cz = Math.floor(i / 3) * 0.5 - 0.25; st.box(0.58, 0.14, 0.44, 0xb08a5a, { p: [cx, 0.88 - cz * 0.16, cz], r: [0.16, 0, 0] }); for (let j = 0; j < 9; j++) st.ball(0.075, veg[i]!, { p: [cx + (j % 3) * 0.17 - 0.17, 0.98 - cz * 0.16, cz + Math.floor(j / 3) * 0.13 - 0.13] }, 6, 5); }
   st.cyl(0.03, 0.03, 2.4, 0x8a8a84, { p: [0, 1.2, -0.4] }, 6);
-  I.define('stall', st.build(), m, 130);
+  I.define('stall', st.build(), m, 130, 0.22);
   const um: number[] = [], un: number[] = [], uu: number[] = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283, b = ((i + 1) / 8) * 6.283, R = 1.45, A = [0, 2.65, -0.4], B = [Math.cos(b) * R, 2.15, Math.sin(b) * R - 0.4], C = [Math.cos(a) * R, 2.15, Math.sin(a) * R - 0.4], q = (a + b) / 2, D = [C[0]!, 1.98, C[2]!], F = [B[0]!, 1.98, B[2]!]; um.push(...A, ...B, ...C, ...C, ...B, ...F, ...C, ...F, ...D); for (let j = 0; j < 3; j++) un.push(Math.cos(q) * 0.33, 0.94, Math.sin(q) * 0.33); for (let j = 0; j < 6; j++) un.push(Math.cos(q), 0.2, Math.sin(q)); uu.push(...new Array<number>(18).fill(0)); }
   I.define('umbrella', plain(raw(um, un, uu)), cloth, 130);

@@ -28,12 +28,15 @@ export class Sound {
   stop() { if (this.timer) clearInterval(this.timer); void this.ctx?.close(); this.ctx = null; }
   suspend(v: boolean) { this.ducked = v; this.apply(); }
   apply() { if (!this.ctx) return; const t = this.ctx.currentTime; this.sfx.gain.setTargetAtTime(this.sfxOn && !this.ducked ? 0.8 : 0, t, 0.08); this.mus.gain.setTargetAtTime(this.musicOn ? (this.ducked ? 0.12 : 0.26) : 0, t, 0.2); }
+  /** نبرة المحرك حسب المركبة؛ صفر يعني حوافر الحمار بدل المحرك. */
+  pitch = 1; private step = 0;
   engine(v: number, gas: number, soft: number, on: boolean, dt: number) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, sp = Math.abs(v), gear = sp < 4 ? sp / 4 : sp < 9 ? 0.45 + ((sp - 4) / 5) * 0.55 : 0.55 + ((sp - 9) / 7) * 0.45;
     this.rpm = damp(this.rpm, on ? 0.2 + gear * 0.62 + gas * 0.16 : 0, 5, dt);
-    const f = 26 + this.rpm * 74;
-    this.eng.o1.frequency.setTargetAtTime(f, t, 0.03); this.eng.o2.frequency.setTargetAtTime(f * 0.502, t, 0.03); this.eng.lfo.frequency.setTargetAtTime(f / 4, t, 0.05); this.eng.f.frequency.setTargetAtTime(150 + this.rpm * 560 + gas * 180, t, 0.05); this.eng.g.gain.setTargetAtTime(on ? 0.09 + gas * 0.07 : 0, t, 0.06);
+    if (!this.pitch && on) { this.step += sp * dt; if (this.step > 0.62) { this.step = 0; this.hit(950 + Math.random() * 300, 0.05, 0.3, 'bandpass'); this.tone(210, 0.05, 0.12, 'sine', 0, 120); } }
+    const f = (26 + this.rpm * 74) * (this.pitch || 1), loud = this.pitch ? 1 : 0;
+    this.eng.o1.frequency.setTargetAtTime(f, t, 0.03); this.eng.o2.frequency.setTargetAtTime(f * 0.502, t, 0.03); this.eng.lfo.frequency.setTargetAtTime(f / 4, t, 0.05); this.eng.f.frequency.setTargetAtTime(150 + this.rpm * 560 + gas * 180, t, 0.05); this.eng.g.gain.setTargetAtTime(on ? (0.09 + gas * 0.07) * loud : 0, t, 0.06);
     this.road.g.gain.setTargetAtTime(clamp(sp / 15, 0, 1) * (0.1 + soft * 0.22), t, 0.08); this.road.f.frequency.setTargetAtTime(soft > 0.2 ? 1500 : 420 + sp * 22, t, 0.1);
   }
   horn(on: boolean) { if (this.ctx) this.hornG.gain.setTargetAtTime(on ? 0.13 : 0, this.ctx.currentTime, 0.012); }
@@ -41,6 +44,7 @@ export class Sound {
   private tone(freq: number, dur: number, vol: number, type: OscillatorType = 'triangle', at = 0, to = freq, bus = this.sfx) { const c = this.ctx!, o = c.createOscillator(), g = c.createGain(), t = Math.max(c.currentTime, at); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.02); }
   bump(f: number) { if (!this.ctx) return; this.hit(240, 0.22, 0.5 * f); this.tone(95, 0.18, 0.4 * f, 'sine', 0, 42); this.hit(1900, 0.09, 0.14 * f, 'bandpass', this.ctx.currentTime + 0.05); }
   crash() { if (!this.ctx) return; this.hit(700, 0.35, 0.7); this.hit(2800, 0.2, 0.3, 'bandpass'); this.tone(130, 0.25, 0.4, 'square', 0, 50); }
+  splash(f: number) { if (!this.ctx) return; this.hit(1500, 0.4, 0.45 * f, 'bandpass'); this.hit(4200, 0.28, 0.25 * f, 'highpass', this.ctx.currentTime + 0.04); }
   put(heavy: boolean) { if (!this.ctx) return; this.hit(heavy ? 200 : 520, heavy ? 0.2 : 0.12, 0.5); this.tone(heavy ? 88 : 150, 0.12, 0.3, 'sine', 0, 55); }
   tap() { if (this.ctx) this.hit(2400, 0.035, 0.18, 'bandpass'); }
   stamp() { if (!this.ctx) return; this.hit(320, 0.12, 0.7); this.tone(120, 0.1, 0.4, 'sine', 0, 60); }

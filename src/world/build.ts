@@ -68,3 +68,12 @@ export function turned(profile: [number, number][], depth = 1, seg = 12) {
   g.computeVertexNormals();
   return g;
 }
+/** يفصل شجرة كاملة ويحرّر ذاكرة كرت الشاشة التي تستخدمها. */
+export function purge(root: THREE.Object3D) {
+  root.removeFromParent();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; m.geometry?.dispose();
+    for (const q of [m.material].flat()) if (q) { for (const v of Object.values(q)) if (v instanceof THREE.Texture) v.dispose(); q.dispose(); }
+    if (o instanceof THREE.InstancedMesh || o instanceof THREE.BatchedMesh) o.dispose();
+  });
+}

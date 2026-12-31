@@ -1,0 +1,22 @@
+{
+  "id": "quick-bread",
+  "line": "rimal",
+  "map": "rimal",
+  "timeOfDay": "morning",
+  "aid": "bread",
+  "families": 5,
+  "parTime": 95,
+  "seed": 11,
+  "vehicle": "pickup",
+  "trailer": "open",
+  "cargo": {"bread": 16},
+  "depot": [-215, 492],
+  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
+  "stops": [{"at": [-244, 209], "families": 5, "nameKey": "stop.quick.bread", "speaker": "umSaeed"}],
+  "potholes": 14,
+  "puddles": 0,
+  "traffic": 5,
+  "crossings": 2,
+  "quick": true,
+  "festive": false
+}

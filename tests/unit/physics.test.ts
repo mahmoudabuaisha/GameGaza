@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { wrap } from '../../src/core/math';
-import { TRAILERS, VEHICLES } from '../../src/data/vehicles';
+import { tankLoad } from '../../src/gameplay/cargo';
+import { TRAILERS, VEHICLES, type TrailerId, type VehicleId } from '../../src/data/vehicles';
 import { hitchPoint, hitPotholes, newBody, stepBody, trailerAxle, type Body, type DriveInput } from '../../src/vehicles/physics';
 const V = VEHICLES.pickup, T = TRAILERS.open, load = { mass: 400, front: 0.2, side: 0, cg: 1 };
 const open = { push: () => null, soft: () => 0 };
@@ -34,6 +35,21 @@ describe('فيزياء المركبة والمقطورة', () => {
       const h = hitchPoint(b, V), a = trailerAxle(b, V, T); expect(Math.hypot(h[0] - a[0], h[1] - a[1])).toBeCloseTo(T.length, 6); expect(Math.abs(wrap(b.h - b.th))).toBeLessThanOrEqual(T.maxAngle + 1e-6);
       expect(Math.abs(b.x)).toBeLessThan(9);
     }
+  });
+  for (const v of Object.keys(VEHICLES) as VehicleId[]) it(`${v}: يقود كل مقطورة دون NaN ولا اختراق للمفصل، ويلف ويرجع`, () => {
+    for (const t of Object.keys(TRAILERS) as TrailerId[]) {
+      const VV = VEHICLES[v], TT = TRAILERS[t], L = t === 'tank' ? tankLoad(0.6) : load, b = newBody(0, 0, 0);
+      for (let k = 0; k < 2400; k++) {
+        const c = Math.floor(k / 60); stepBody(b, VV, TT, L, { steer: ((c * 37) % 21) / 10 - 1, gas: c % 3 ? 1 : 0, brake: c % 7 === 0 ? 1 : 0, reverse: c % 5 === 0 ? 1 : 0 }, open);
+        for (const n of Object.values(b)) if (typeof n === 'number' && !Number.isFinite(n)) throw new Error(`${v}/${t} NaN`);
+        if (Math.abs(wrap(b.h - b.th)) > TT.maxAngle + 1e-6) throw new Error(`${v}/${t} انثناء`);
+      }
+      const f = newBody(0, 0, 0); for (let k = 0; k < 900; k++) stepBody(f, VV, TT, L, { steer: 0, gas: 1, brake: 0, reverse: 0 }, open); expect(f.v).toBeGreaterThan(2.5); expect(f.v).toBeLessThanOrEqual(VV.maxSpeed * 1.16);
+    }
+  });
+  it('ماء الخزان النص مليان يتحرك باللفّ ويزيد الميلان', () => {
+    const run = (fill: number) => { const b = newBody(0, 0, 0); let m = 0; for (let k = 0; k < 700; k++) { stepBody(b, V, TRAILERS.tank, tankLoad(fill), { steer: k > 300 ? (k % 160 < 80 ? 0.6 : -0.6) : 0, gas: 0.7, brake: 0, reverse: 0 }, open); m = Math.max(m, Math.abs(b.slosh)); } return m; };
+    expect(run(0.6)).toBeGreaterThan(0.2); expect(run(0.6)).toBeGreaterThan(run(1) * 1.5);
   });
   it('الوزن العالي والمايل يزيد خطر الانقلاب', () => {
     const run = (l: typeof load) => { const b = newBody(0, 0, 0); let m = 0; for (let k = 0; k < 600; k++) { stepBody(b, V, T, l, { steer: k > 300 ? 1 : 0, gas: 1, brake: 0, reverse: 0 }, open); m = Math.max(m, b.tip); } return m; };

@@ -4,10 +4,11 @@
 
 > المخزن ونقاط التوزيع والعائلات من خيال اللعبة. لا تستعملها للوصول إلى أي مساعدة فعلية.
 
-**الحالة:** المرحلة الأولى (خط الرمال) كاملة وقابلة للعب. الباقي في [PLAN.md](PLAN.md).
+**الحالة:** تسع مهمات على خريطة الرمال، بكل أنواع المعونات والمركبات والمقطورات والترقيات. الخطوط التسعة الباقية في [PLAN.md](PLAN.md).
 
 ![القيادة](docs/drive.jpg)
 ![التوزيع](docs/serve.jpg)
+![طرود العيد](docs/festive.jpg)
 
 ## التشغيل
 
@@ -23,7 +24,7 @@ npm run dev
 | `npm run build` | فحص الأنواع وبناء `dist/` |
 | `npm run preview` | تشغيل نسخة البناء |
 | `npm run test` | اختبارات الفيزياء والحمولة والنقاط والحفظ والمراحل |
-| `npm run e2e` | يكمل المرحلة الأولى آليًا على 3 قياسات (بعد `build`) |
+| `npm run e2e` | يكمل المهمات التسع آليًا، ويفحص الكراج والحفظ (بعد `build`) |
 | `npm run map -- rimal` | إعادة استخراج الخريطة من OpenStreetMap |
 
 ## التحكم
@@ -52,7 +53,7 @@ tools         استخراج OpenStreetMap
 
 1. أنشئ `src/data/levels/<id>.json` على نمط `rimal-1.json`. الإحداثيات بالمتر من `origin` الخريطة: x شرق، z جنوب.
 2. لخريطة جديدة أضف حدودها في `MAPS` داخل `tools/fetch-osm.mjs`، ثم شغّل `npm run map -- <id>`.
-3. أضف أسماء المحطات (خيالية) في `src/data/strings.ar.ts`.
+3. أضف عنوان المهمة وأسماء المحطات (خيالية) في `src/data/strings.ar.ts`. نوع المعونة `aid` والمقطورة المعارة `trailer` من `aid.ts` و`vehicles.ts`.
 4. شغّل `npm run test`: يتأكد أن المسار ممكن وأن كل نقطة قابلة للوصول.
 
 ## الرخصة
@@ -70,4 +71,4 @@ npm install
 npm run dev
 ```
 
-Then open <http://localhost:5173/play/>. Built with TypeScript, Vite and three.js; every model, texture and sound is generated in code. Street geometry © OpenStreetMap contributors (ODbL). The first level is playable; the roadmap is in [PLAN.md](PLAN.md). No code license has been chosen yet, and the Be Human name and logo are not covered by any.
+Then open <http://localhost:5173/play/>. Built with TypeScript, Vite and three.js; every model, texture and sound is generated in code. Street geometry © OpenStreetMap contributors (ODbL). Nine missions on the Rimal map are playable, with every aid type, vehicle, trailer and upgrade; the roadmap is in [PLAN.md](PLAN.md). No code license has been chosen yet, and the Be Human name and logo are not covered by any.
