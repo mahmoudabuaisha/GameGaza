@@ -21,6 +21,7 @@ try {
     await p.evaluate(() => { const g = window.__aid.game; g.toMenu(); g.toBook(); }); const line = await p.evaluate(async (id) => { for (const b of document.querySelectorAll('#book .lrow')) { document.querySelector(`#book .lrow[data-k=${b.dataset.k}]`).click(); if (document.querySelector(`#book .mrow[data-k=${id}]`)) return b.dataset.k; } return null; }, id);
     assert.ok(line, `${id} ليست على الخريطة`); await frames(2); assert.deepEqual(await cut(), [], `خريطة ${line}`); await p.evaluate((id) => document.querySelector(`#book .mrow[data-k=${id}]`).click(), id);
     await p.waitForFunction((id) => window.__aid.game.state === 'paper' && window.__aid.game.level.id === id, id); await frames(3); assert.deepEqual(await cut(), [], `ورقة ${id}`);
+    assert.equal(await p.evaluate(() => { const w = window.__aid.game.world; return w.crowd.people.filter((q) => w.heaps.some((h) => Math.hypot(h.x - q.x, h.z - q.z) < h.r - 0.3)).length; }), 0, `${id}: ناس داخل الركام`);
     const r = await p.evaluate(async () => {
       const { game: g, run } = window.__aid; g.toLoading(); g.arrange(); g.startDrive(); let turns = 0;
       while (g.state !== 'report' && turns++ < 60000) { if (g.state === 'drive') { if (run(420) === 'drive') return { stuck: [g.level.id, g.body.x | 0, g.body.z | 0] }; await 0; } g.step(); if (g.family) g.give(g.family.want); if (g.state === 'extra') g.sendExtra(); }

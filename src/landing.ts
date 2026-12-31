@@ -7,6 +7,7 @@ import { BRAND } from './config/brand';
 import { applyLang, lang, switchLang, t } from './core/lang';
 import { LINE_IDS, type LineId } from './data/lines';
 import { LINES } from './data/strings';
+import { DIARY } from './data/diary';
 import { stripMap } from './ui/stripmap';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -31,6 +32,7 @@ function show(l: LineId) {
 }
 document.querySelector('.lines')!.addEventListener('click', (e) => { const k = (e.target as Element).closest<HTMLElement>('[data-k]')?.getAttribute('data-k'); if (k) show(k as LineId); });
 show(cur);
+$('#days').innerHTML = DIARY.filter((d) => ['tents', 'water', 'school', 'gas'].includes(d.id)).map((d) => `<div><dt>${d.fig}</dt><dd>${d.text} <a href="${d.url}" target="_blank" rel="noopener noreferrer">${d.source}</a></dd></div>`).join('');
 
 // روابط المؤسسة تظهر عند تعبئتها في brand.ts فقط
 const links = [[BRAND.site, t('موقع بي هيومان', 'Be Human website')], [BRAND.donate, t('تبرّع', 'Donate')], ...BRAND.social.map((q) => [q.url, q.name])].filter(([u]) => u);

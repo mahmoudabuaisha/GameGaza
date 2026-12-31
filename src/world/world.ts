@@ -153,7 +153,7 @@ export class World {
       const e = this.roads.edges.find((q) => q.a === i || q.b === i)!, o = e.a === i ? e.pts[1]! : e.pts[e.pts.length - 2]!;
       const l = Math.hypot(o[0] - n[0], o[1] - n[1]) || 1, d: P = [(o[0] - n[0]) / l, (o[1] - n[1]) / l], h = Math.atan2(-d[1], d[0]);
       for (let u = -e.hw - 1; u <= e.hw + 1; u += 2.05) I.put('block', n[0] - d[1] * u - d[0] * (e.hw + 0.6), 0, n[1] + d[0] * u - d[1] * (e.hw + 0.6), h);
-      I.put('rubble', n[0] - d[0] * (e.hw + 6), -0.1, n[1] - d[1] * (e.hw + 6), h, 1.5);
+      const X = n[0] - d[0] * (e.hw + 6), Z = n[1] - d[1] * (e.hw + 6); if (!busy(X, Z, 6)) I.put('rubble', X, -0.1, Z, h, 1.5);
     });
 
     // شارع مغلق: ركام وحواجز ولوحة، والأسهم تدلّ على البديل
@@ -179,6 +179,11 @@ export class World {
     this.depot = this.makeDepot(depotPose, dc, r);
     // ---- نقاط التوزيع (خيالية)
     stopPoses.forEach((p, i) => this.sites.push(this.makeSite(p, stopS[i]! - 6, center(p, 6.6), level.stops[i]!.sign, r)));
+
+    // لا أحد يقف داخل كومة ركام: يُزاح إلى حافتها، ومن بقي محصورًا بين كومتين لا يظهر
+    this.heaps = I.spots('rubble').map((q) => ({ x: q.x, z: q.z, r: q.s * 4.1 + 0.35 }));
+    for (const k of this.heaps) for (let i = Math.floor((k.x - k.r) / 16); i <= Math.floor((k.x + k.r) / 16); i++) for (let j = Math.floor((k.z - k.r) / 16); j <= Math.floor((k.z + k.r) / 16); j++) { const c = `${i},${j}`; this.heapGrid.set(c, [...(this.heapGrid.get(c) ?? []), k]); }
+    this.crowd.people = this.crowd.people.filter((p) => this.around(p));
 
     // ---- الحفر
     const near = (s: number) => stopS.some((q) => Math.abs(q - 6 - s) < 18);
@@ -210,7 +215,8 @@ export class World {
     }
     for (let i = 0; i < level.crossings; i++) {
       const s = 95 + ((i + 0.4 + r() * 0.3) * (this.trip - 150)) / level.crossings; if (near(s)) continue;
-      const q = this.pose(s), side = i % 2 ? 1 : -1, o = q.hw + 1.7, from: P = [q.x + q.rx * o * side, q.z + q.rz * o * side], to: P = [q.x - q.rx * o * side, q.z - q.rz * o * side];
+      const q = this.pose(s), o = q.hw + 1.7, clear = (w: number) => !this.heaps.some((k) => Math.hypot(q.x + q.rx * o * w - k.x, q.z + q.rz * o * w - k.z) < k.r), side = i % 2 ? 1 : -1; if (!clear(1) || !clear(-1)) continue;
+      const from: P = [q.x + q.rx * o * side, q.z + q.rz * o * side], to: P = [q.x - q.rx * o * side, q.z - q.rz * o * side];
       const person = this.crowd.add(r, pick(r, ['man', 'woman', 'elder', 'elderW'] as const), from[0], from[1], Math.atan2(to[0] - from[0], to[1] - from[1]));
       this.crossings.push({ s, person, side, t: 0, state: 'wait', from, to });
     }
@@ -270,6 +276,16 @@ export class World {
     for (let i = 0; i < 6; i++) { const q = at((r() - 0.5) * R * 1.5, R * (0.55 + r() * 0.3)); if (!L.solid.some((o) => { const c = at(o[0], o[1]); return Math.hypot(c[0] - q[0], c[1] - q[1]) < o[2] + 0.7; }) && this.roads.nearest(q[0], q[1], true)!.d > 2.4) this.crowd.add(r, pick(r, ['woman', 'elder', 'man', 'elderW'] as const), q[0], q[1], h + (r() - 0.5) * 4); }
   }
   private pending: Person[] = [];
+  heaps: { x: number; z: number; r: number }[] = [];
+  private heapGrid = new Map<string, { x: number; z: number; r: number }[]>();
+  /** يزيح الشخص إلى حافة أي كومة ركام. false إن بقي محصورًا بين كومتين. */
+  private around(p: Person) {
+    for (let i = 0; i < 4; i++) {
+      const k = this.heapGrid.get(`${Math.floor(p.x / 16)},${Math.floor(p.z / 16)}`)?.find((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r); if (!k) return true;
+      const a = Math.atan2(p.x - k.x, p.z - k.z); p.x = k.x + Math.sin(a) * (k.r + 0.05); p.z = k.z + Math.cos(a) * (k.r + 0.05);
+    }
+    return false;
+  }
   private stander(r: () => number, x: number, z: number, h: number, who?: Person['look']) {
     const look = who ?? pick(r, ['man', 'woman', 'elder', 'man', 'elderW', 'woman'] as const), robe = !['man', 'boy', 'girl'].includes(look);
     this.pending.push({ look, x, y: 0, z, h, tilt: 0, scale: 0.95 + r() * 0.1, dye: new THREE.Color(look === 'elder' ? 0xcfc8b8 : pick(r, robe ? [0x2f2b3a, 0x5a3b45, 0x35474f, 0x6b5a48] : [0x5f7f95, 0x8a4a3c, 0x6b7f56, 0xb08a4c, 0x394f6d])), phase: r() * 6, stride: 0, pose: 0, visible: true });
@@ -371,6 +387,7 @@ export class World {
     for (const k of this.kids) { k.a += dt * 0.42; const wob = Math.sin(this.t * 0.7 + k.r) * 1.6, x0 = k.p.x, z0 = k.p.z; k.p.x = k.c[0] + Math.cos(k.a) * (k.r + wob); k.p.z = k.c[1] + Math.sin(k.a) * (k.r + wob); k.p.h = Math.atan2(k.p.x - x0, k.p.z - z0); k.p.stride = 1.1; }
     if (this.kids[0]) { const k = this.kids[0].p; this.ball.position.set(k.x + Math.sin(k.h) * 0.9, 0.14 + Math.abs(Math.sin(this.t * 4)) * 0.16, k.z + Math.cos(k.h) * 0.9); }
     for (const p of this.crowd.people) if (p.y < 0.2) avoid(p);
+    for (const q of [...this.kids, ...this.walkers]) this.around(q.p);
     this.sun.target.position.set(x, 0, z); this.sun.position.copy(this.sun.userData.dir as THREE.Vector3).multiplyScalar(110).add(this.sun.target.position);
     if (this.zone.visible) { const k = 0.5 + 0.5 * Math.sin(this.t * 3); (this.zone.children[1] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.2 + k * 0.16; }
     this.crowd.update(dt, x, z, 85, view);

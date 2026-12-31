@@ -36,6 +36,8 @@ export class Instancer {
     const sc = typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s);
     this.defs.get(name)!.all.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h), sc), x, z, c: new THREE.Color(color) });
   }
+  /** مواضع عنصر على الأرض مع مقياسه، قبل `finish`. */
+  spots(name: string) { return (this.defs.get(name)?.all ?? []).map((a) => ({ x: a.x, z: a.z, s: a.m.getMaxScaleOnAxis() })); }
   finish(shadows: boolean) {
     const byMat = new Map<THREE.Material, typeof this.defs extends Map<string, infer D> ? D[] : never>();
     for (const d of this.defs.values()) if (d.all.length) byMat.set(d.mat, [...(byMat.get(d.mat) ?? []), d]);
