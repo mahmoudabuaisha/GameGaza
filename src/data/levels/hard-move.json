@@ -1,0 +1,61 @@
+{
+  "id": "hard-move",
+  "line": "deir",
+  "map": "deir",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "noon",
+  "aid": "dry",
+  "trailer": "open",
+  "cargo": {
+    "basket": 7,
+    "rice": 4,
+    "oil": 3,
+    "cans": 3
+  },
+  "moving": true,
+  "families": 13,
+  "potholes": 22,
+  "traffic": 7,
+  "crossings": 5,
+  "seed": 823,
+  "parTime": 330,
+  "depot": [
+    -222.4,
+    -589.6
+  ],
+  "landmark": {
+    "type": "palms",
+    "at": [
+      -157,
+      -588
+    ],
+    "radius": 24
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -612.7,
+        -322.8
+      ],
+      "families": 6,
+      "nameKey": "stop.hard.move.a",
+      "speaker": "bahri"
+    },
+    {
+      "at": [
+        -420.9,
+        -740.7
+      ],
+      "families": 7,
+      "nameKey": "stop.hard.move.b",
+      "speaker": "dalia"
+    }
+  ]
+}

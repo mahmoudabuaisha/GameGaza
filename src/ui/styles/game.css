@@ -134,6 +134,13 @@ fieldset.two{grid-template-columns:1fr 1fr}fieldset .row .slip{cursor:pointer}#i
 }
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 
+.gp-blanket{border-radius:4px;background:linear-gradient(90deg,transparent 24%,#d9c9a0 24% 30%,transparent 30% 70%,#d9c9a0 70% 76%,transparent 76%),linear-gradient(#8b7a58 0 33%,#3f6478 33% 66%,#7a3b46 66%)}.gp-school{background:linear-gradient(90deg,#2c6aa0 0 24%,#b8432f 24% 48%,#e0a93a 48% 74%,#3f8a57 74%) top/100% 45% no-repeat,#c49a69}.deck .t-blanket{background:#d3b3b8}.deck .t-school{background:#a9c3d9}
+/* دفتر الأيام: صفحات مسطّرة بهامش أحمر، والمفتوحة تكبر مكانها */
+.side .diary{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;flex:none;background:var(--tape);color:var(--ink)}.side .diary:hover{background:#e6bd80}.diary svg{width:22px;height:22px}
+.story{margin:6px 0 0;font-size:.95rem;line-height:1.45;color:var(--ink2)}
+.days{list-style:none;margin:10px 0 0;padding:0}.days>li{border-bottom:1px solid #a9b8b2;border-inline-start:3px solid #b8264f;padding-inline-start:12px}.days>li>button{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;color:var(--ink);font:inherit;text-align:start;cursor:pointer}.days b{font-weight:600;font-size:1.05rem;line-height:1.4}.days button span{flex:none;font:400 1.3rem/1.2 var(--disp);color:#a01f43;white-space:nowrap}
+.day{padding:0 0 14px}.day p{margin:0 0 8px;line-height:1.65}.day .life{color:var(--ink2)}.day .src{font-size:.9rem}.day a{color:var(--tarpd);display:inline-block;padding:8px 0}.day .go{background:var(--tape);width:100%}
+
 /* خريطة القطاع: لوحة بحر وورق، والخط المختار مختوم */
 .strip{display:grid;grid-template-columns:minmax(0,1fr) 208px;gap:16px;align-items:start;margin-top:12px;direction:ltr}.strip>*{direction:rtl}[dir=ltr] .strip>*{direction:ltr}
 .gmap{grid-column:2;position:sticky;top:0;width:100%;height:auto;background:#bfd9d8;border:3px solid var(--tarp)}

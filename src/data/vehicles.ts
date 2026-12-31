@@ -31,10 +31,10 @@ export interface Trailer extends TrailerSpec {
 const base = { length: 2.95, front: 1.75, rear: 1.6, width: 1.95, maxAngle: 1.12 };
 export const TRAILERS: Record<TrailerId, Trailer> = {
   open: { ...base, name: t('خشبية مكشوفة', 'Wooden trailer'), note: t('خفيفة وسهلة، بس لا بتحمي من ميّ ولا من حفر.', 'Light and easy, but no help against water or potholes.'), price: 0, mass: 380, best: ['dry'], wet: 1, fall: 1, cool: 1 },
-  tarp: { ...base, name: t('مقطورة بشادر', 'Tarp trailer'), note: t('الشادر بيرد الميّ والغبرة. صديقة الطحين والخبز.', 'The tarp keeps off water and dust. A friend to flour and bread.'), price: 140, mass: 430, best: ['flour', 'bread', 'gift'], wet: 0.12, fall: 0.6, cool: 0.75 },
+  tarp: { ...base, name: t('مقطورة بشادر', 'Tarp trailer'), note: t('الشادر بيرد الميّ والغبرة. صديقة الطحين والخبز.', 'The tarp keeps off water and dust. A friend to flour and bread.'), price: 140, mass: 430, best: ['winter', 'school', 'flour', 'bread', 'gift'], wet: 0.12, fall: 0.6, cool: 0.75 },
   cage: { ...base, name: t('قفص حديد', 'Iron cage'), note: t('ولا حبّة بندورة بتطلع منه.', 'Not one tomato gets out.'), price: 180, mass: 520, best: ['veg', 'dry'], wet: 1, fall: 0.25, cool: 1 },
   tank: { ...base, name: t('خزان ميّ', 'Water tank'), note: t('للميّ وبس. كل ما كان مليان أكثر، ترجرج أقل.', 'Water only. The fuller it is, the less it sloshes.'), price: 220, mass: 520, best: ['water'], wet: 0, fall: 1, cool: 1 },
-  insulated: { ...base, name: t('مقطورة معزولة', 'Insulated trailer'), note: t('الوجبة بتوصل كأنها عن النار.', 'Meals arrive as if straight off the fire.'), price: 260, mass: 610, best: ['hot', 'milk', 'bread'], wet: 0.05, fall: 0.5, cool: 0.28 },
+  insulated: { ...base, name: t('مقطورة معزولة', 'Insulated trailer'), note: t('الوجبة بتوصل كأنها عن النار.', 'Meals arrive as if straight off the fire.'), price: 260, mass: 610, best: ['hot', 'milk', 'bread', 'school'], wet: 0.05, fall: 0.5, cool: 0.28 },
 };
 export const fits = (t: TrailerId, a: AidType) => (t === 'tank') === (a === 'water');
 

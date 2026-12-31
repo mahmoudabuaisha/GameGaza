@@ -29,7 +29,7 @@ import { Convoy } from './convoy';
 import { Traffic } from './traffic';
 import { cellPos, DECK } from '../vehicles/models';
 
-export type State = 'menu' | 'book' | 'garage' | 'paper' | 'loading' | 'drive' | 'serve' | 'extra' | 'report';
+export type State = 'diary' | 'menu' | 'book' | 'garage' | 'paper' | 'loading' | 'drive' | 'serve' | 'extra' | 'report';
 export interface Report extends Score { spoiled: number; seconds: number; served: number; correct: number; earned: number; /** انفتح الخط التالي بهذه النتيجة */ opened: boolean }
 export type LoadLevel = (id: MissionId) => Promise<{ level: LevelData; map: MapData }>;
 
@@ -45,7 +45,7 @@ export class Game {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(56, 1, 0.12, 620);
   world!: World; rig!: Rig; level!: LevelData; V: Vehicle = VEHICLES.pickup; T: Trailer = TRAILERS.open; vehicleId: VehicleId = 'pickup'; trailerId: TrailerId = 'open';
   /** حالة المعونات الخاصة: حرارة الوجبات، وتعبئة الخزان، وطاقة نعناع */
-  heat = 100; fill = 1; energy = 100; extra = false; private care: Care = BARE; private spare: Item[] = []; private sent = false; private env: THREE.Texture | null = null; private heatSaid = false; private traffic!: Traffic; convoy: Convoy | null = null; private beam: THREE.SpotLight | null = null; private mudT = 0; private lineSaid = 0; private seaD = 999;
+  heat = 100; fill = 1; energy = 100; /** سولار، وشبكة الاتصالات في فصل «أيام صعبة» */ fuel = 100; noSignal = false; private turnAt = 0; private passed = 0; extra = false; private care: Care = BARE; private spare: Item[] = []; private sent = false; private env: THREE.Texture | null = null; private heatSaid = false; private traffic!: Traffic; convoy: Convoy | null = null; private beam: THREE.SpotLight | null = null; private mudT = 0; private lineSaid = 0; private seaD = 999;
   nav!: Path; navS = 0; private pathS = 0; private offT = 0;
   cockpitView = false; private tier: Tier; private gov: Governor;
   private load: Load = { mass: 0, front: 0, side: 0, cg: 0.7 };
@@ -75,13 +75,13 @@ export class Game {
 
   /** يبني عالم مهمة: مرة عند الفتح، ومرة عند كل تبديل، ويحرّر القديم أولًا. */
   async open(id: MissionId, msg?: (p: number, t?: string) => void) {
-    msg?.(0.3, t('بنرتّب الشوارع…', 'Laying out the streets…')); const { level, map } = await this.fetchLevel(id); await loadPhotos(level.timeOfDay); await pause();
+    msg?.(0.3, t('بنرتّب الشوارع…', 'Laying out the streets…')); const { level, map } = await this.fetchLevel(id); await loadPhotos(level.timeOfDay, level.weather === 'rain'); await pause();
     if (this.world) { purge(this.traffic.group); if (this.convoy) purge(this.convoy.group); this.convoy = null; if (this.beam) { this.scene.remove(this.beam, this.beam.target); this.beam.dispose(); this.beam = null; } this.world.dispose(); this.env?.dispose(); }
     this.level = level; this.q = []; this.leaving = []; this.missed.clear();
     const L = LIGHT[level.timeOfDay], sc = this.scene; this.renderer.toneMappingExposure = L.exposure;
     sc.fog = new THREE.FogExp2(L.fog, L.fogD);
     this.world = new World(map, level, this.tier); sc.add(this.world.group); msg?.(0.7, t('بنشغّل الموتور…', 'Starting the engine…')); await pause();
-    const pm = new THREE.PMREMGenerator(this.renderer), es = new THREE.Scene(); es.add(makeSky(this.world.sun.userData.dir as THREE.Vector3, L.skyTop, L.skyLow, L.fog, L.cover, L.night, skyTexture(level.timeOfDay)));
+    const pm = new THREE.PMREMGenerator(this.renderer), es = new THREE.Scene(); es.add(makeSky(this.world.sun.userData.dir as THREE.Vector3, L.skyTop, L.skyLow, L.fog, L.cover, L.night, skyTexture(level.timeOfDay, level.weather === 'rain')));
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(50, 24), new THREE.MeshBasicMaterial({ color: L.night ? 0x1a1c26 : 0x9c8767 })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -3; es.add(gnd);
     this.env = sc.environment = pm.fromScene(es, 0.02, 0.1, 100).texture; sc.environmentIntensity = 0.45; pm.dispose(); for (const o of [...es.children]) purge(o);
     this.traffic = new Traffic(this.world, level.traffic, this.tier.shadow > 0); sc.add(this.traffic.group);
@@ -119,7 +119,7 @@ export class Game {
 
   // ================= الحالات
   resetRun() {
-    this.items = makeItems(this.level.cargo); if (this.level.aid === 'water') for (const i of this.items) i.placed = true; this.rig.syncCargo(this.items); this.heat = this.energy = 100; this.fill = 1; this.extra = this.sent = this.heatSaid = false; this.spare = []; this.rig.tired = 0;
+    this.items = makeItems(this.level.cargo); if (this.level.aid === 'water') for (const i of this.items) i.placed = true; this.rig.syncCargo(this.items); this.heat = this.energy = this.fuel = 100; this.noSignal = false; this.turnAt = this.passed = 0; this.fill = 1; this.extra = this.sent = this.heatSaid = false; this.spare = []; this.rig.tired = 0;
     this.trust = 100; this.seconds = 0; this.served = 0; this.correct = 0; this.leg = 0; this.selected = null; this.missed.clear(); this.spillT = this.hold = 0; this.halfSaid = this.parkSaid = false; this.site = null; this.camInit = false; this.last.clear();
     const p = this.world.lane(9); this.body = newBody(p.x, p.z, p.h); this.prev = { ...this.body }; this.pathS = 9;
     for (const h of this.world.holes) h.in = 0; for (const c of this.world.crossings) { c.state = 'wait'; c.t = 0; c.person.x = c.from[0]; c.person.z = c.from[1]; c.person.stride = 0; c.person.visible = true; }
@@ -134,6 +134,7 @@ export class Game {
   private suited(l = this.level) { return l.weather === 'rain' && trailerOptions(l.aid, l.trailer, this.save).includes('tarp') ? 'tarp' as const : bestTrailer(l.aid, l.trailer, this.save); }
   toMenu() { this.paused = false; this.sound.suspend(false); this.equip(this.save.pick.vehicle, this.suited()); this.resetRun(); this.showcase(); this.set('menu'); }
   toBook() { this.set('book'); }
+  toDiary() { this.set('diary'); }
   toGarage() { this.resetRun(); this.equip(this.save.pick.vehicle, this.save.pick.trailer); this.showcase(); this.set('garage'); }
   /** معاينة قبل الشراء؛ الخروج من الكراج يرجّع المختار. */
   preview(v: VehicleId, t: TrailerId) { this.equip(v, t, true); this.resetRun(); this.showcase(); this.camInit = true; }
@@ -247,6 +248,7 @@ export class Game {
     if (b.tip > 1.02 && this.spillT <= 0) { this.spillT = BALANCE.spillHold; this.sound.crash(); this.hurt('spill', 1); this.cue('spill', true); }
     if (b.long < -7.2 && Math.abs(b.v) > 3 && !this.autoBrake) { this.hurt('brake', dt * 6); this.cue('brake'); }
     if (b.jack) { this.jackT += dt; if (this.jackT > 0.5) this.cue('jack'); } else this.jackT = 0;
+    this.hardships(dt);
     const inMud = w.inMud(b.x, b.z); this.mudT = inMud ? this.mudT + dt : 0; if (this.mudT > 0.5 && this.mudT - dt <= 0.5) { this.cue('mud'); this.sound.splash(0.35); }
     if (!inMud && b.offroad > 0.5 && Math.abs(b.v) > 3) this.cue('offroad');
     if (w.rain) { const d = soak(this.items, dt * BALANCE.rain.soak * DIFFICULTY[this.save.settings.difficulty].damage, this.care); if (d > 0.0004 && Math.floor(this.seconds / 14) !== Math.floor((this.seconds - dt) / 14)) this.cue('rain'); }
@@ -268,6 +270,19 @@ export class Game {
     if (this.hold > 0.7) this.startServe();
     const smoke = Math.abs(b.v) * (0.25 + b.offroad); if (Math.random() < smoke * dt * 3.2) this.puff(...trailerAxle(b, this.V, this.T), 0.8 + b.offroad);
   }
+  /** ظروف «أيام صعبة»: سولار محسوب، وشبكة تقطع وترجع، وتعليق على ما نمرّ به. */
+  private hardships(dt: number) {
+    const L = this.level, b = this.body, v = Math.abs(b.v), F = BALANCE.fuel;
+    if (L.fuel && !this.extra && this.fuel > 0) {
+      const was = this.fuel; this.fuel = Math.max(0, was - ((v * (F.calm + F.rush * (v / 12) ** 2)) / (this.world.trip * F.reach)) * 100 * dt);
+      if (was > 45 && this.fuel <= 45) this.cue('fuel', true); if (!this.fuel) this.cue('fuelOut', true);
+    }
+    if (L.signal && !this.extra) {
+      const on = this.seconds > 12 && (this.seconds - 12) % (F.off + F.on) < F.off; if (on !== this.noSignal) { this.noSignal = on; this.cue(on ? 'signal' : 'signalBack', true); }
+      const q = on ? this.nav.nextTurn(this.navS) : null; if (q && q.dist < 60 && q.dist > 14 && Math.abs(this.navS + q.dist - this.turnAt) > 25) { this.turnAt = this.navS + q.dist; this.cue(q.dir > 0 ? 'turnLeft' : 'turnRight', true); }
+    }
+    for (const s of this.world.stations) if (s.s > this.passed && s.s - this.pathS < 14) { this.passed = s.s; if (s.s > this.pathS - 4) this.cue(L.moving && s.kind === 'move' ? 'moving' : `st_${s.kind}`); }
+  }
   /** الوجبات تبرد طول الطريق، والعزل يبطّئها. */
   private cool(dt: number) {
     if (this.level.aid !== 'hot' || this.extra) return; this.heat = Math.max(0, this.heat - BALANCE.heatLoss * this.care.cool * dt * (100 / 140 + this.heat / 350)); chill(this.items, this.heat, dt);
@@ -275,7 +290,7 @@ export class Game {
   }
   /** مواصفات هذه اللحظة: الحمار يبطّئ إذا تعب، ويرتاح إذا وقف. لا يوجد أي زر يستعجله. */
   private stride(dt: number): Vehicle {
-    const wet = this.world.rain ? BALANCE.rain : null, base = wet ? { ...this.V, grip: this.V.grip * wet.grip, brake: this.V.brake * wet.brake } : this.V; if (this.V.perk !== 'animal') return base; const D = BALANCE.donkey, b = this.body, v = Math.abs(b.v);
+    const wet = this.world.rain ? BALANCE.rain : null, dry = this.fuel > 0 ? this.V : { ...this.V, maxSpeed: BALANCE.fuel.limp, engine: this.V.engine * 0.7 }, base = wet ? { ...dry, grip: dry.grip * wet.grip, brake: dry.brake * wet.brake } : dry; if (this.V.perk !== 'animal') return base; const D = BALANCE.donkey, b = this.body, v = Math.abs(b.v);
     this.energy = clamp(this.energy + (v < 0.3 ? D.rest : -D.tire * (v / this.V.maxSpeed) * (0.8 + this.load.mass / this.V.cap * 0.6)) * dt, 0, 100); this.rig.tired = clamp(1 - this.energy / D.slow, 0, 1); if (this.energy < D.slow) this.cue('tired');
     const k = 1 - this.rig.tired * 0.5; return { ...base, maxSpeed: this.V.maxSpeed * k, engine: this.V.engine * (0.5 + k * 0.5) };
   }
@@ -367,7 +382,7 @@ export class Game {
     const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.tier.pixel)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
     this.camera.fov = w < h ? 68 : 54; this.camera.clearViewOffset();
     // إزاحة المشهد بعيدًا عن لوحة الواجهة في شاشات التحميل والتوزيع والقائمة
-    const port = w < h, f = { loading: port ? [0, 0.265] : [-0.17, 0], serve: port ? [0, 0.22] : [-0.17, 0.02], menu: port ? [0, 0.16] : [-0.17, 0], book: port ? [0, 0] : [-0.2, 0], extra: port ? [0, 0] : [-0.2, 0], garage: port ? [0, 0.27] : [-0.17, 0], paper: port ? [0, 0] : [-0.2, 0], report: port ? [0, 0] : [-0.2, 0], drive: [0, 0] }[this.state];
+    const port = w < h, f = { loading: port ? [0, 0.265] : [-0.17, 0], serve: port ? [0, 0.22] : [-0.17, 0.02], menu: port ? [0, 0.16] : [-0.17, 0], book: port ? [0, 0] : [-0.2, 0], extra: port ? [0, 0] : [-0.2, 0], garage: port ? [0, 0.27] : [-0.17, 0], paper: port ? [0, 0] : [-0.2, 0], diary: port ? [0, 0] : [-0.2, 0], report: port ? [0, 0] : [-0.2, 0], drive: [0, 0] }[this.state];
     // في الإنجليزية تنتقل اللوحة إلى اليسار، فينزاح المشهد إلى الجهة المقابلة
     const dir = lang === 'en' ? 1 : -1; if (f[0] || f[1]) this.camera.setViewOffset(w, h, dir * f[0]! * w, f[1]! * h, w, h);
     this.camera.updateProjectionMatrix();
@@ -411,7 +426,7 @@ export class Game {
   }
   private drawDust() { const m = new THREE.Matrix4(), s = new THREE.Vector3(), t = new THREE.Vector3(); this.puffs.forEach((p, i) => { const k = p.t < 2 ? Math.sin((p.t / 2) * Math.PI) * (0.7 + p.t * 1.5) * p.s : 0; m.compose(t.set(p.x, p.y, p.z), this.camera.quaternion, s.setScalar(k)); this.dust.setMatrixAt(i, m); }); this.dust.instanceMatrix.needsUpdate = true; }
   private drawChevrons() {
-    this.chev.visible = this.state === 'drive'; if (!this.chev.visible) return;
+    this.chev.visible = this.state === 'drive' && !(this.noSignal && this.distance > 60); if (!this.chev.visible) return;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0), base = Math.ceil((this.navS + 9) / 11) * 11;
     for (let i = 0; i < 9; i++) { const s = base + i * 11, ok = s < this.nav.length - 12, a = this.nav.at(s - 2), c = this.nav.at(s + 2), p = this.nav.at(s), l = Math.hypot(a.dx + c.dx, a.dz + c.dz) || 1, dx = (a.dx + c.dx) / l, dz = (a.dz + c.dz) / l, o = 2.2; m.compose(new THREE.Vector3(p.x - dz * o, 0.06, p.z + dx * o), q.setFromAxisAngle(y, Math.atan2(dx, dz)), new THREE.Vector3(ok ? 1 : 0, 1, ok ? 1 : 0)); this.chev.setMatrixAt(i, m); }
     this.chev.instanceMatrix.needsUpdate = true;

@@ -12,6 +12,7 @@ export const STOPS: Record<keyof typeof AR, string> = {
   'stop.deir1.a': 'Date Paste Lane', 'stop.deir1.b': 'Palm Frond Lane', 'stop.deir1.c': 'Watchman Lane', 'stop.deir2.a': 'Oven Lane', 'stop.deir2.b': 'Qatayef Lane', 'stop.deir2.c': 'Dew Lane', 'stop.deir3.a': 'Swing Lane', 'stop.deir3.b': 'Maamoul Lane', 'stop.deir3.c': 'Garland Lane', 'stop.deir3.d': 'Eid Gift Lane',
   'stop.khan1.a': 'Gate Lane', 'stop.khan1.b': 'Caravanserai Lane', 'stop.khan2.a': 'Millstone Lane', 'stop.khan2.b': 'Wheat Ear Lane', 'stop.khan3.a': 'Star Lane', 'stop.khan3.b': 'Storyteller Lane',
   'stop.mawasi1.a': 'Kite Square', 'stop.mawasi1.b': 'Dune Square', 'stop.mawasi2.a': 'Tarp Square', 'stop.mawasi2.b': 'Fig Tree Square', 'stop.mawasi3.a': 'Moon Square', 'stop.mawasi3.b': 'Hearth Square', 'stop.mawasi3.c': 'Morning Square',
+  'stop.hard.water.a': 'Spout Lane', 'stop.hard.water.b': 'Bucket Lane', 'stop.hard.water.c': 'Dew Lane', 'stop.hard.signal.a': 'Carrier Pigeon Lane', 'stop.hard.signal.b': 'Radio Lane', 'stop.hard.fuel.a': 'Stove Lane', 'stop.hard.fuel.b': 'Primus Lane', 'stop.hard.move.a': 'Suitcase Lane', 'stop.hard.move.b': 'Key Lane', 'stop.hard.school.a': 'Chalk Lane', 'stop.hard.school.b': 'Notebook Lane', 'stop.hard.flood.a': 'Tent Peg Yard', 'stop.hard.flood.b': 'Warm Yard',
   'stop.quick.bread.a': 'Window Lane', 'stop.quick.flour.a': 'Taboon Lane', 'stop.quick.hot.a': 'Lantern Lane', 'stop.quick.veg.a': 'Vineyard Lane', 'stop.quick.water.a': 'Water Jar Lane', 'stop.quick.gift': 'Playground Lane',
 };
 export const LINES: Record<LineId, { name: string; note: string }> = {
@@ -64,4 +65,10 @@ export const MISSIONS: Record<MissionId, { title: string; note: string }> = {
   'quick-veg': m('Vegetable crates', 'Mud and potholes. Anything loose will fly'),
   'quick-water': m('Water for the lane', 'The water moves, so take bends gently'),
   'quick-gift': m('Eid parcels', 'Lanterns, decorations and children waiting'),
+  'hard-water': m('The water queue', 'Six litres a person a day, and every drop counts'),
+  'hard-signal': m('No signal', 'The network keeps dropping, but Abu Al-Abed knows the way'),
+  'hard-fuel': m('The last litre of diesel', 'What is in the tank will do if you drive gently'),
+  'hard-move': m('Moving day', 'Families are on the move, and the road is theirs first'),
+  'hard-school': m('The tent school bell', 'School is a tent now, and the bell still rings'),
+  'hard-flood': m('The night of the flood', 'The tents are under water. The blankets must arrive dry'),
 };

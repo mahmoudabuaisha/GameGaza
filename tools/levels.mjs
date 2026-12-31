@@ -7,6 +7,8 @@ const VEG = { aid: 'veg', trailer: 'cage', cargo: { veg: 15 } };
 const WATER = { aid: 'water', trailer: 'tank', cargo: { water: 10 } };
 const MILK = { aid: 'milk', trailer: 'open', cargo: { milk: 12 } };
 const GIFT = { aid: 'gift', trailer: 'open', cargo: { gift: 13 } };
+const WINTER = { aid: 'winter', trailer: 'tarp', cargo: { blanket: 15 } };
+const SCHOOL = { aid: 'school', trailer: 'open', cargo: { school: 14 } };
 const quick = { quick: true, stops: 1 };
 
 export const LINES = {
@@ -51,4 +53,14 @@ export const LINES = {
     { id: 'mawasi-1', timeOfDay: 'sunset', ...WATER, families: 12, stops: 2, trip: [650, 1050], potholes: 12, traffic: 3, crossings: 3, seed: 1009 },
     { id: 'mawasi-2', timeOfDay: 'overcast', weather: 'rain', ...FLOUR, families: 13, stops: 2, trip: [650, 1050], potholes: 10, puddles: 10, mud: 8, traffic: 3, crossings: 2, seed: 1013 },
     { id: 'mawasi-3', timeOfDay: 'night', weather: 'rain', ...DRY, trailer: 'tarp', cargo: { basket: 8, rice: 3, milk: 3, bread: 3 }, convoy: true, families: 15, stops: 3, trip: [950, 1500], potholes: 12, puddles: 8, mud: 6, traffic: 3, crossings: 2, seed: 1019 } ] },
+};
+
+/** فصل «أيام صعبة»: مهمات على مخازن الخطوط ومعالمها كما هي. npm run plan -- jabalia hard */
+export const HARD = {
+  jabalia: [{ id: 'hard-water', key: 'hard.water', timeOfDay: 'dawn', ...WATER, families: 15, stops: 3, trip: [800, 1300], potholes: 34, traffic: 4, crossings: 4, seed: 541 }],
+  nasr: [{ id: 'hard-signal', key: 'hard.signal', timeOfDay: 'morning', ...BREAD, signal: true, families: 12, stops: 2, trip: [700, 1150], potholes: 18, traffic: 7, crossings: 5, seed: 331 }],
+  nuseirat: [{ id: 'hard-fuel', key: 'hard.fuel', timeOfDay: 'sunset', ...HOT, fuel: true, families: 12, stops: 2, trip: [750, 1150], potholes: 20, traffic: 5, crossings: 5, seed: 631 }],
+  deir: [{ id: 'hard-move', key: 'hard.move', timeOfDay: 'noon', ...DRY, moving: true, families: 13, stops: 2, trip: [900, 1400], potholes: 22, parTime: 330, traffic: 7, crossings: 5, seed: 823 }],
+  khan: [{ id: 'hard-school', key: 'hard.school', timeOfDay: 'morning', ...SCHOOL, families: 12, stops: 2, trip: [1100, 1700], potholes: 30, puddles: 6, parTime: 350, traffic: 4, crossings: 6, seed: 929 }],
+  mawasi: [{ id: 'hard-flood', key: 'hard.flood', timeOfDay: 'night', weather: 'rain', ...WINTER, families: 13, stops: 2, trip: [700, 1100], potholes: 10, puddles: 20, mud: 8, traffic: 2, crossings: 2, seed: 1031 }],
 };

@@ -23,7 +23,7 @@ export class Traffic {
     for (let i = 0; i < n; i++) this.cars.push(this.spawn(60 + i * 75, i));
   }
   private spawn(s: number, i: number): Car {
-    const kind = (['sedan', 'tuktuk', 'moving', 'van', 'cart'] as const)[i % 5]!, dir = kind === 'tuktuk' ? 1 : -1;
+    const kind = (this.w.level.moving ? (['moving', 'sedan', 'moving', 'cart', 'moving'] as const) : ['sedan', 'tuktuk', 'moving', 'van', 'cart'] as const)[i % 5]!, dir = kind === 'tuktuk' ? 1 : -1;
     const col = kind === 'cart' || kind === 'moving' ? 0xffffff : kind === 'tuktuk' ? pick(this.r, [0xb5402f, 0x2f6fa3, 0x2f7d5f]) : pick(this.r, [0xe5e1d6, 0xd9b233, 0x9fa5a6, 0x5a2a28, 0x3d566d]);
     return { kind, s, dir, v: 4, max: kind === 'cart' || kind === 'moving' ? 2.6 : kind === 'tuktuk' ? 5 : 6.5 + this.r() * 2, off: 0, x: 0, z: 0, h: 0, wait: 0, color: new THREE.Color(col), len: LEN[kind], cool: 0, yield: 0, back: 0, jam: 0 };
   }

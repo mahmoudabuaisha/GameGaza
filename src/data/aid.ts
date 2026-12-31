@@ -1,5 +1,5 @@
 import { t } from '../core/lang';
-export type ItemKind = 'basket' | 'rice' | 'oil' | 'cans' | 'flour' | 'pot' | 'bread' | 'veg' | 'milk' | 'gift' | 'water';
+export type ItemKind = 'basket' | 'rice' | 'oil' | 'cans' | 'flour' | 'pot' | 'bread' | 'veg' | 'milk' | 'gift' | 'water' | 'blanket' | 'school';
 export interface ItemSpec {
   name: string; kg: number; len: number; fragile: boolean; note: string;
   /** أقل وزن فوقه يهرسه (للهش فقط) */
@@ -20,13 +20,15 @@ export const ITEMS: Record<ItemKind, ItemSpec> = {
   veg: item(t('صندوق خضار', 'Vegetable crate'), 20, t('اللي فوق بيطير مع الحفر', 'The top ones fly off over potholes'), { bump: 1.25, lean: 1.2 }),
   milk: item(t('كرتونة حليب', 'Milk carton'), 14, t('قليل وغالي، وكل علبة إلها صاحبها', 'Few and precious, each tin has an owner'), { ...soft, bump: 0.8, wet: 1 }),
   gift: item(t('طرد العيد', 'Eid parcel'), 20, t('فيه حلو ولعب، خلّيه مرتّب', 'Sweets and toys, keep it neat'), { bump: 0.9, wet: 0.8 }),
+  blanket: item(t('رزمة حرامات', 'Blanket bundle'), 16, t('خفيفة، بس إذا تبلّلت ما بتدفّي', 'Light, but no use once wet'), { bump: 0.35, lean: 0.8, wet: 2 }),
+  school: item(t('كرتونة قرطاسية', 'School supplies'), 15, t('دفاتر وأقلام، وعدوّها الميّ', 'Books and pencils, and water is the enemy'), { bump: 0.8, lean: 1, wet: 1.8 }),
   water: item(t('ميّ شرب', 'Drinking water'), 60, t('بتتحرّك جوّا الخزان', 'Moves inside the tank'), { bump: 0.25, lean: 0.9, wet: 0 }),
 };
 
 /** القاعدة التي تجعل الطرد مناسبًا للبطاقة. القواعد الخاصة تسبق عدد الأفراد. */
 export type Rule = 'small' | 'large' | 'infant' | 'diabetic' | 'young' | 'older' | 'pregnant' | 'elder' | 'mobility';
 export interface ParcelSpec { rule: Rule; name: string; hint: string }
-export type AidType = 'dry' | 'flour' | 'hot' | 'bread' | 'veg' | 'water' | 'milk' | 'gift';
+export type AidType = 'dry' | 'flour' | 'hot' | 'bread' | 'veg' | 'water' | 'milk' | 'gift' | 'winter' | 'school';
 export interface AidSpec { name: string; effect: string; parcels: readonly [ParcelSpec, ParcelSpec, ParcelSpec, ParcelSpec] }
 const p = (rule: Rule, name: string, hint: string): ParcelSpec => ({ rule, name, hint });
 const FEW = t('من 1 لـ 4 أفراد', '1 to 4 people'), MANY = t('5 أفراد وفوق', '5 people or more'), BABY = t('عندهم رضيع', 'Has a baby'), SUGAR = t('عندهم مريض سكري', 'Has a diabetic');
@@ -38,5 +40,7 @@ export const AID: Record<AidType, AidSpec> = {
   veg: { name: t('خضار وفواكه', 'Fruit and vegetables'), effect: t('اللي فوق بيطير مع الحفر. القفص بيمسكه.', 'The top ones fly off over potholes. A cage holds them.'), parcels: [p('small', t('صندوق صغير', 'Small crate'), FEW), p('large', t('صندوق كبير', 'Large crate'), MANY), p('infant', t('خضار للهرس', 'Veg for mashing'), BABY), p('diabetic', t('خضار ورقية', 'Leafy greens'), SUGAR)] },
   water: { name: t('مياه شرب', 'Drinking water'), effect: t('الخزان النص مليان بيترجرج باللفّات.', 'A half-full tank sloshes on bends.'), parcels: [p('small', t('جالون', 'One jerrycan'), FEW), p('large', t('جالونين', 'Two jerrycans'), MANY), p('infant', t('ميّ معقّمة', 'Sterile water'), BABY), p('mobility', t('توصيل للباب', 'To the door'), t('عندهم صعوبة حركة', 'Has limited mobility'))] },
   milk: { name: t('حليب أطفال ومكمّلات', 'Baby milk and supplements'), effect: t('كمية قليلة، والبطاقة هي اللي بتحكم.', 'A small amount, and the card decides.'), parcels: [p('young', t('حليب رقم 1', 'Stage 1 milk'), t('رضيع تحت 6 شهور', 'Baby under 6 months')), p('older', t('حليب رقم 2', 'Stage 2 milk'), t('رضيع 6 شهور وفوق', 'Baby 6 months or over')), p('pregnant', t('مكمّل للحامل', 'Pregnancy supplement'), t('عندهم حامل', 'Someone is pregnant')), p('elder', t('مكمّل للكبار', 'Senior supplement'), t('عندهم كبير بالسن', 'Has an older person'))] },
+  winter: { name: t('حرامات وشوادر للشتا', 'Winter blankets and tarps'), effect: t('ما بتنكسر، بس المطر عدوّها. الشادر بيحميها.', 'Unbreakable, but rain is the enemy. A tarp protects them.'), parcels: [p('small', t('حرامين', 'Two blankets'), FEW), p('large', t('أربع حرامات', 'Four blankets'), MANY), p('infant', t('حرام رضيع', 'Baby blanket'), BABY), p('elder', t('فرشة سميكة', 'Thick mattress'), t('عندهم كبير بالسن', 'Has an older person'))] },
+  school: { name: t('قرطاسية لخيمة المدرسة', 'Supplies for the tent school'), effect: t('دفاتر وأقلام. بدها ناشف وهداوة.', 'Books and pencils. Keep them dry and steady.'), parcels: [p('small', t('شنطة وحدة', 'One school bag'), FEW), p('large', t('شنطتين', 'Two school bags'), MANY), p('elder', t('شنطة ونضّارة قراءة', 'Bag and reading glasses'), t('عندهم كبير بالسن بيدرّسهم', 'An older person teaches them')), p('mobility', t('توصيل للباب', 'To the door'), t('عندهم صعوبة حركة', 'Has limited mobility'))] },
   gift: { name: t('طرود العيد', 'Eid parcels'), effect: t('فوانيس وزينة، والكل مستني.', 'Lanterns and decorations, and everyone is waiting.'), parcels: [p('small', t('طرد صغير', 'Small parcel'), FEW), p('large', t('طرد كبير', 'Large parcel'), MANY), p('infant', t('طرد ولعبة', 'Parcel and toy'), BABY), p('diabetic', t('حلو بلا سكر', 'Sugar-free sweets'), SUGAR)] },
 };

@@ -1,0 +1,57 @@
+{
+  "id": "hard-flood",
+  "line": "mawasi",
+  "map": "mawasi",
+  "weather": "rain",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 8,
+  "puddles": 20,
+  "convoy": false,
+  "timeOfDay": "night",
+  "aid": "winter",
+  "trailer": "tarp",
+  "cargo": {
+    "blanket": 15
+  },
+  "families": 13,
+  "potholes": 10,
+  "traffic": 2,
+  "crossings": 2,
+  "seed": 1031,
+  "parTime": 244,
+  "depot": [
+    1237.7,
+    -929.7
+  ],
+  "landmark": {
+    "type": "kites",
+    "at": [
+      1216,
+      -863
+    ],
+    "radius": 20
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        929.9,
+        -701.2
+      ],
+      "families": 6,
+      "nameKey": "stop.hard.flood.a",
+      "speaker": "dalia"
+    },
+    {
+      "at": [
+        1081.3,
+        -982.2
+      ],
+      "families": 7,
+      "nameKey": "stop.hard.flood.b",
+      "speaker": "bahri"
+    }
+  ]
+}

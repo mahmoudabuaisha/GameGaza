@@ -1,0 +1,66 @@
+{
+  "id": "hard-water",
+  "line": "jabalia",
+  "map": "jabalia",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "dawn",
+  "aid": "water",
+  "trailer": "tank",
+  "cargo": {
+    "water": 10
+  },
+  "families": 15,
+  "potholes": 34,
+  "traffic": 4,
+  "crossings": 4,
+  "seed": 541,
+  "parTime": 284,
+  "depot": [
+    793.3,
+    121.8
+  ],
+  "landmark": {
+    "type": "watertower",
+    "at": [
+      779,
+      78
+    ],
+    "radius": 12
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        698.4,
+        -46.1
+      ],
+      "families": 5,
+      "nameKey": "stop.hard.water.a",
+      "speaker": "umSaeed"
+    },
+    {
+      "at": [
+        395.6,
+        -287.9
+      ],
+      "families": 5,
+      "nameKey": "stop.hard.water.b",
+      "speaker": "zaki"
+    },
+    {
+      "at": [
+        353.4,
+        -162
+      ],
+      "families": 5,
+      "nameKey": "stop.hard.water.c",
+      "speaker": "umSaeed"
+    }
+  ]
+}

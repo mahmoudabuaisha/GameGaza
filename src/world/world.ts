@@ -24,7 +24,7 @@ import { itemGeometry, trafficModel } from '../vehicles/models';
 export interface StopData { at: P; families: number; name: string; /** الاسم على لافتة العالم، عربي دائمًا */ sign: string; speaker: string }
 export interface LevelData {
   id: string; line: LineId; map: string; timeOfDay: TimeOfDay; aid: AidType; vehicle: VehicleId; trailer: TrailerId; quick: boolean; festive: boolean; families: number; parTime: number; seed: number;
-  cargo: Partial<Record<ItemKind, number>>; depot: P; landmark: { type: LandmarkType; at: P; radius: number }; weather: 'clear' | 'rain'; mud: number; convoy: boolean; closed: P[];
+  cargo: Partial<Record<ItemKind, number>>; depot: P; landmark: { type: LandmarkType; at: P; radius: number }; weather: 'clear' | 'rain'; /** الاتصالات تقطع وترجع */ signal?: boolean; /** السولار محسوب */ fuel?: boolean; /** نازحون على الطريق */ moving?: boolean; mud: number; convoy: boolean; closed: P[];
   stops: StopData[]; potholes: number; puddles: number; traffic: number; crossings: number;
 }
 /** نقطة على المسار مع اتجاه السير واتجاه اليمين. */
@@ -74,7 +74,7 @@ export class World {
     c.left = -R; c.right = R; c.top = R; c.bottom = -R; c.near = 1; c.far = 220;
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 3;
     this.group.add(this.sun, this.sun.target, new THREE.HemisphereLight(L.hemi, L.ground, L.hemi_i));
-    this.sky = makeSky(dir, L.skyTop, L.skyLow, L.fog, L.cover, this.night, skyTexture(level.timeOfDay));
+    this.sky = makeSky(dir, L.skyTop, L.skyLow, L.fog, L.cover, this.night, skyTexture(level.timeOfDay, wet));
     this.group.add(this.sky);
     if (map.coast) { for (let i = 0; i < map.coast.length; i += 2) this.coast.push([map.coast[i]!, map.coast[i + 1]!]); this.sea = makeSea(this.coast, dir, L.skyTop, L.fog, this.night); this.group.add(this.sea); }
     if (wet) { this.rain = makeRain(tier.id === 'low' ? 420 : 1100); this.group.add(this.rain); }
@@ -223,7 +223,7 @@ export class World {
   }
   /** يوزّع مشاهد الحياة اليومية على جانبي خط السير، حيث توجد مساحة خالية. */
   private life(r: () => number, busy: (x: number, z: number, m?: number) => boolean, inside: (x: number, z: number) => boolean, clears: Clear[]) {
-    const order: LifeKind[] = this.level.weather === 'rain' ? ['bags', 'water', 'move', 'charge', 'bags', 'school'] : ['water', 'charge', 'oven', 'school', 'move', 'water', 'oven', 'bags'];
+    const order: LifeKind[] = this.level.moving ? ['move', 'move', 'water', 'move', 'bags', 'move', 'charge'] : this.level.aid === 'school' ? ['school', 'charge', 'school', 'oven', 'school', 'water'] : this.level.weather === 'rain' ? ['bags', 'water', 'move', 'charge', 'bags', 'school'] : ['water', 'charge', 'oven', 'school', 'move', 'water', 'oven', 'bags'];
     const signsAt: { i: number; p: THREE.Vector3; h: number }[] = [], fires: THREE.Vector3[] = []; let k = this.level.seed % order.length;
     for (let s = 46; s < this.trip - 12; s += 9) {
       const kind = order[k % order.length]!, big = kind === 'school' || kind === 'bags'; let done = false;
@@ -395,9 +395,9 @@ function makeZone() {
 function photoSky(sun: THREE.Vector3, fog: number, photo: THREE.Texture, night: boolean) {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { map: { value: photo }, haze: { value: new THREE.Color(fog) }, turn: { value: Math.atan2(sun.z, sun.x) }, gain: { value: night ? 1.15 : 1.75 } },
+    uniforms: { map: { value: photo }, haze: { value: new THREE.Color(fog) }, turn: { value: Math.atan2(sun.z, sun.x) }, gain: { value: !night ? new THREE.Vector3(1.75, 1.75, 1.75) : photo.userData.day ? new THREE.Vector3(0.05, 0.062, 0.1) : new THREE.Vector3(1.15, 1.15, 1.15) } },
     vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-    fragmentShader: `varying vec3 d; uniform sampler2D map; uniform vec3 haze; uniform float turn,gain;
+    fragmentShader: `varying vec3 d; uniform sampler2D map; uniform vec3 haze; uniform float turn; uniform vec3 gain;
 void main(){ vec3 v=normalize(d); float a=(atan(v.z,v.x)-turn)/6.2831853; vec2 uv=vec2(fract(a+.5),asin(clamp(v.y,0.,1.))/1.5707963);
  vec3 c=textureLod(map,uv,0.).rgb*gain; c=mix(c,vec3(dot(c,vec3(.33))),.12); c=mix(haze,c,smoothstep(-.02,.24,v.y)*.94); gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>

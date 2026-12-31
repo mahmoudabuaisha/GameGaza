@@ -1,0 +1,57 @@
+{
+  "id": "hard-school",
+  "line": "khan",
+  "map": "khan",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 6,
+  "convoy": false,
+  "timeOfDay": "morning",
+  "aid": "school",
+  "trailer": "open",
+  "cargo": {
+    "school": 14
+  },
+  "families": 12,
+  "potholes": 30,
+  "traffic": 4,
+  "crossings": 6,
+  "seed": 929,
+  "parTime": 350,
+  "depot": [
+    -954.6,
+    -1591.6
+  ],
+  "landmark": {
+    "type": "castle",
+    "at": [
+      -924,
+      -1498
+    ],
+    "radius": 18
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -623.1,
+        -1184.7
+      ],
+      "families": 6,
+      "nameKey": "stop.hard.school.a",
+      "speaker": "zaki"
+    },
+    {
+      "at": [
+        11.8,
+        -1017.9
+      ],
+      "families": 6,
+      "nameKey": "stop.hard.school.b",
+      "speaker": "warda"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+import { t } from '../core/lang';
+import type { MissionId } from './strings';
+/** صفحات «دفتر الأيام»: حقائق منشورة بتاريخها ومصدرها، دون أسماء جهات ولا سياسة. التفاصيل في CREDITS.md. */
+export interface Day { id: string; title: string; fig: string; text: string; /** كيف يدبّرها الناس */ life: string; source: string; url: string; mission?: MissionId }
+const REPORT = 'https://www.ochaopt.org/content/humanitarian-situation-report-17-december-2026';
+const dec = t('المصدر: تقرير أممي، 17 كانون الأول 2026', 'Source: UN report, 17 December 2026');
+export const DIARY: readonly Day[] = [
+  { id: 'move', title: t('النزوح', 'Displacement'), fig: t('1.9 مليون', '1.9 million'), mission: 'hard-move',
+    text: t('حوالي 1.9 مليون إنسان من أصل 2.3 مليون تركوا بيوتهم، وكثير منهم نزحوا أكثر من مرة.', 'About 1.9 million of 2.3 million people had to leave their homes, many of them more than once.'),
+    life: t('البيت بينربط على كارة: فرشات فوق، وقِدر تحت، ومفتاح بالجيبة.', 'A home gets tied to a cart: mattresses on top, pots below, the key in a pocket.'),
+    source: t('المصدر: تقدير أممي نشرته الصحافة، 17 كانون الثاني 2025', 'Source: UN estimate in the press, 17 January 2025'), url: 'https://www.irishtimes.com/world/middle-east/2025/01/17/un-estimates-that-19m-people-displaced-from-gazas-23m-population' },
+  { id: 'tents', title: t('بيت من قماش', 'A house of cloth'), fig: '65%',
+    text: t('حوالي 1.4 مليون إنسان، يعني 65% من أهل غزة، لسا ساكنين بخيام ومآوي مؤقتة.', 'Nearly 1.4 million people, 65% of Gaza, still live in tents and makeshift shelters.'),
+    life: t('كل خيمة إلها باب، وعتبة مكنوسة، ونعنع مزروع بعلبة.', 'Every tent has a door, a swept step, and mint growing in a tin.'), source: dec, url: REPORT },
+  { id: 'flood', title: t('غرق الخيام', 'Flooded tents'), fig: t('45,400 عيلة', '45,400 families'), mission: 'hard-flood',
+    text: t('من 2 لـ 15 كانون الأول 2026 تسجّلت أكثر من 45,400 عيلة تضرّرت من غرق المطر.', 'Between 2 and 15 December 2026, more than 45,400 households were recorded as hit by rain floods.'),
+    life: t('أكياس الطحين الفاضية بتتعبّى رمل وبتصير سدّ قدّام الباب.', 'Empty flour sacks get filled with sand and become a wall by the door.'), source: dec, url: REPORT },
+  { id: 'water', title: t('دور الميّ', 'The water queue'), fig: t('6 لترات', '6 litres'), mission: 'hard-water',
+    text: t('معدّل الميّ المتوفّرة حوالي 6 لترات للشخص باليوم.', 'Available water averages about 6 litres per person a day.'),
+    life: t('الدور بيبدأ من الفجر، والجالونات بتحجز محلّ أصحابها.', 'The queue starts at dawn, and the jerrycans hold their owners\' places.'),
+    source: t('المصدر: تقرير أممي عن الميّ، 29 أيار 2026', 'Source: UN water report, 29 May 2026'), url: 'https://www.unicef.org/media/181051/file/State-of-Palestine-Humanitarian-Situation-Update(WASH-in-the-Gaza-Strip),29-May-2026.pdf.pdf' },
+  { id: 'hunger', title: t('الجوع', 'Hunger'), fig: t('آب 2025', 'August 2025'),
+    text: t('بـ 22 آب 2025 تأكّدت المجاعة رسميًا بمحافظة غزة، وكانت أول مرة.', 'On 22 August 2025 famine was officially confirmed in Gaza Governorate, for the first time.'),
+    life: t('الجار كان يقسم الرغيف مع جاره. عشان هيك كل طرد بهاللعبة إله صاحبه.', 'Neighbours split a loaf with neighbours. That is why every parcel in this game has its owner.'),
+    source: t('المصدر: بيان أممي، 22 آب 2025', 'Source: joint UN statement, 22 August 2025'), url: 'https://www.who.int/news/item/22-08-2025-famine-confirmed-for-first-time-in-gaza' },
+  { id: 'gas', title: t('الطبخ بلا غاز', 'Cooking without gas'), fig: '8%',
+    text: t('بتشرين الثاني 2026 قدر 8% بس من الناس يجيبوا غاز طبخ، و82% اضطروا يولّعوا بنفايات.', 'In November 2026 only 8% of people could get cooking gas, and 82% resorted to burning waste.'),
+    life: t('رجع فرن الطين، وصار يخبز للحارة كلها.', 'The clay oven came back, and it bakes for the whole lane.'), source: dec, url: REPORT },
+  { id: 'power', title: t('الكهربا والسولار', 'Power and diesel'), fig: t('11 تشرين الأول 2023', '11 October 2023'), mission: 'hard-fuel',
+    text: t('من 11 تشرين الأول 2023 وقفت محطة الكهربا لأن وقودها خلص، ودخلت غزة بعتمة كاملة.', 'By 11 October 2023 the power plant had stopped for lack of fuel, and Gaza went completely dark.'),
+    life: t('لوح شمس بالحارة، وعليه طابور تلفونات، وكل واحد إله اسم.', 'One solar panel in the lane, a row of phones on it, each with a name.'),
+    source: t('المصدر: تقرير صحفي، 29 آذار 2026', 'Source: press report, 29 March 2026'), url: 'https://www.aljazeera.com/features/2026/3/29/living-in-the-dark-gazas-struggle-for-electricity' },
+  { id: 'signal', title: t('انقطاع الاتصالات', 'No signal'), fig: t('حزيران 2025', 'June 2025'), mission: 'hard-signal',
+    text: t('بحزيران 2025 انقطع آخر كابل، وضلّت غزة أيام بلا إنترنت، والموبايل يا دوب يشتغل.', 'In June 2025 the last cable was cut. Gaza spent days without internet, and mobile phones barely worked.'),
+    life: t('الأخبار رجعت تمشي على رجليها: جار بيوصّل السلام لجار.', 'News went back to walking: one neighbour carrying hellos to the next.'),
+    source: t('المصدر: تقرير أممي، 16 حزيران 2025', 'Source: UN report, 16 June 2025'), url: 'https://reliefweb.int/report/occupied-palestinian-territory/gaza-crisis-update-internet-connectivity-blackout-gaza-16-june-2025-emergency-telecommunications-cluster-etc' },
+  { id: 'school', title: t('المدرسة خيمة', 'School in a tent'), fig: t('571 ألف طالب', '571,000 pupils'), mission: 'hard-school',
+    text: t('أكثر من 571 ألف طفل بيدرسوا بـ 675 مساحة تعليم، يعني حوالي 75% من الطلاب.', 'More than 571,000 children study in 675 learning spaces, about 75% of pupils.'),
+    life: t('الجرس قطعة حديد، والسبّورة لوح خشب، والواجب ما بيستنّى.', 'The bell is a piece of iron, the board is plywood, and homework does not wait.'), source: dec, url: REPORT },
+  { id: 'health', title: t('المستشفيات', 'Hospitals'), fig: t('19 من 36', '19 of 36'),
+    text: t('لآخر آب 2026 كان 19 مستشفى من 36 شغّال، وكلهم جزئيًا.', 'At the end of August 2026, 19 of 36 hospitals were working, all of them only in part.'),
+    life: t('عشان هيك بطاقة السكري والحامل والكبير بالسن إلها الأولوية عند سمر.', 'That is why Samar puts cards for diabetics, pregnant women and older people first.'),
+    source: t('المصدر: تقرير صحي أممي، 31 آب 2026', 'Source: UN health report, 31 August 2026'), url: 'https://www.emro.who.int/images/stories/palestine/SItrep_72.pdf' },
+  { id: 'rubble', title: t('الركام', 'Rubble'), fig: t('61 مليون طن', '61 million tonnes'),
+    text: t('التقدير حوالي 61 مليون طن ركام. رفع أغلبه بدّه 7 سنين إذا توفّرت الظروف.', 'An estimated 61 million tonnes. Clearing most of it would take seven years under the right conditions.'),
+    life: t('الحجر بينطحن وبيرجع يسوّي أرض وشوارع.', 'The stone gets crushed and goes back to level ground and streets.'),
+    source: t('المصدر: تقديرات أممية، تشرين الثاني 2025', 'Source: UN estimates, November 2025'), url: 'https://www.undp.org/stories/clearing-most-rubble-gaza-strip-possible-seven-years-under-right-conditions' },
+];

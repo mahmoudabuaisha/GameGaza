@@ -1,3 +1,4 @@
+import { DIARY } from '../../src/data/diary';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AID, ITEMS, type AidType, type ItemKind } from '../../src/data/aid';
@@ -5,7 +6,7 @@ import { DIALOGUE } from '../../src/data/dialogue.ar';
 import { LINE_IDS } from '../../src/data/lines';
 import { MISSION_IDS, MISSIONS, STOPS, type MissionId } from '../../src/data/strings.ar';
 import { care, crewPace, fits, TRAILERS, tuned, UPGRADES, VEHICLES, type TrailerId } from '../../src/data/vehicles';
-import { bestTrailer, buy, fairPar, lineOpen, lineStars, nextMission, priceOf, trailerOptions, unlocked } from '../../src/gameplay/progress';
+import { HARD, bestTrailer, buy, fairPar, lineOpen, lineStars, nextMission, priceOf, trailerOptions, unlocked } from '../../src/gameplay/progress';
 import { above, autoArrange, BARE, canLift, chill, condition, crushed, damage, dropLayer, GRID, loadOf, makeItems, place, soak, spoiled, tankLoad } from '../../src/gameplay/cargo';
 import { families, wants } from '../../src/gameplay/distribution';
 import { score } from '../../src/gameplay/scoring';
@@ -78,11 +79,20 @@ describe('بيانات المراحل', () => {
     expect(roads.edges.filter((e) => e.closed).length > 0).toBe(L.closed.length > 0); for (const b of roads.barriers) { expect(T.path.project(b.x, b.z).d).toBeGreaterThan(3); expect(roads.push(b.x, b.z)).not.toBeNull(); }
     expect(roads.nearest(L.landmark.at[0], L.landmark.at[1], true)!.d).toBeGreaterThan(2); // المعلم ليس وسط الشارع
   });
-  it('عشرة خطوط بثلاث مراحل وست مهمات سريعة، ولكل خط معلم وإضاءة مختلفة بين مراحله', () => {
-    const all = MISSION_IDS.map((m) => JSON.parse(readFileSync(`${dir}${m}.json`, 'utf8'))); expect(readdirSync(dir)).toHaveLength(36); expect(all.filter((L) => L.quick)).toHaveLength(6); expect(new Set(MISSION_IDS.map((m) => MISSIONS[m].title)).size).toBe(36);
-    const marks = LINE_IDS.map((l) => { const own = all.filter((L) => L.line === l && !L.quick); expect(own).toHaveLength(3); expect(new Set(own.map((L) => L.timeOfDay)).size).toBe(3); return own[0].landmark.type; }); expect(new Set(marks).size).toBe(10);
+  it('عشرة خطوط بثلاث مراحل وست مهمات سريعة وست أيام صعبة، ولكل خط معلم وإضاءة مختلفة بين مراحله', () => {
+    const all = MISSION_IDS.map((m) => JSON.parse(readFileSync(`${dir}${m}.json`, 'utf8'))); expect(readdirSync(dir)).toHaveLength(42); expect(all.filter((L) => L.quick)).toHaveLength(6); expect(new Set(MISSION_IDS.map((m) => MISSIONS[m].title)).size).toBe(42);
+    const marks = LINE_IDS.map((l) => { const own = all.filter((L) => L.line === l && !/^(quick|hard)-/.test(L.id)); expect(own).toHaveLength(3); expect(new Set(own.map((L) => L.timeOfDay)).size).toBe(3); return own[0].landmark.type; }); expect(new Set(marks).size).toBe(10);
     for (const L of all) expect(MISSIONS[L.id as MissionId].line).toBe(L.line);
-    for (const k of ['rain', 'night', 'dawn', 'sunset', 'noon']) expect(all.some((L) => L.timeOfDay === k || L.weather === k)).toBe(true); expect(all.filter((L) => L.convoy).length).toBeGreaterThan(1); expect(new Set(all.map((L) => L.aid)).size).toBe(8);
+    for (const k of ['rain', 'night', 'dawn', 'sunset', 'noon']) expect(all.some((L) => L.timeOfDay === k || L.weather === k)).toBe(true); expect(all.filter((L) => L.convoy).length).toBeGreaterThan(1); expect(new Set(all.map((L) => L.aid)).size).toBe(10);
   });
 });
 describe('الحوار', () => { it('80 جملة على الأقل، قصيرة ودون تكرار', () => { const all = Object.values(DIALOGUE).flat(); expect(all.length).toBeGreaterThanOrEqual(80); expect(new Set(all).size).toBe(all.length); for (const s of all) expect(s.length).toBeLessThan(75); }); });
+
+describe('أيام صعبة', () => {
+  it('كل مهمة لها صفحة موثّقة، وتُفتح كلها بعد أول توصيلة ولا تدخل في نجوم الخط', () => {
+    expect(HARD).toHaveLength(6); expect(DIARY.map((d) => d.mission).filter(Boolean).sort()).toEqual([...HARD].sort()); expect(new Set(DIARY.map((d) => d.id)).size).toBe(DIARY.length);
+    for (const d of DIARY) { expect(d.url).toMatch(/^https:\/\//); expect(d.source).toMatch(/20\d\d$/); }
+    const s = fresh(); expect(HARD.some((m) => unlocked(m, s))).toBe(false); s.stars['rimal-1'] = { stars: 1, best: 50 }; expect(HARD.every((m) => unlocked(m, s))).toBe(true); s.stars['hard-water'] = { stars: 3, best: 95 }; expect(lineStars('jabalia', s)).toBe(0); expect(lineOpen('jabalia', s)).toBe(false);
+  });
+  it('الكلام لا يذكر جهات ولا سلاحًا', () => { for (const d of DIARY) expect(`${d.title}${d.text}${d.life}${d.source}`).not.toMatch(/أونروا|الأمم المتحدة|يونيسف|قصف|صاروخ|جيش|احتلال|حماس|إسرائيل/); });
+});

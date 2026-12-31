@@ -6,13 +6,15 @@ import { MISSION_IDS, MISSIONS, type MissionId } from '../data/strings';
 import { fits, TRAILERS, UPGRADE_PRICES, VEHICLES, type TrailerId, type UpgradeId, type Vehicle, type VehicleId } from '../data/vehicles';
 
 /** مهمات الخط الثلاث، دون السريعة. */
-export const missionsOf = (line: LineId): MissionId[] => MISSION_IDS.filter((m) => MISSIONS[m].line === line && !m.startsWith('quick-'));
+export const missionsOf = (line: LineId): MissionId[] => MISSION_IDS.filter((m) => MISSIONS[m].line === line && !/^(quick|hard)-/.test(m));
+/** فصل «أيام صعبة»: يُفتح كله بعد أول توصيلة في اللعبة، حتى لا يبقى مخفيًا آخر الطريق. */
+export const HARD = MISSION_IDS.filter((m) => m.startsWith('hard-'));
 export const lineStars = (line: LineId, s: Save) => missionsOf(line).reduce((n, m) => n + (s.stars[m]?.stars ?? 0), 0);
 /** يُفتح الخط بأربع نجوم من تسع في الخط الذي قبله. */
 export function lineOpen(line: LineId, s: Save): boolean { const i = LINE_IDS.indexOf(line); return i === 0 || missionsOf(line).some((m) => m in s.stars) || (lineOpen(LINE_IDS[i - 1]!, s) && lineStars(LINE_IDS[i - 1]!, s) >= BALANCE.unlockLine); }
 /** داخل الخط: كل مهمة تفتح التي بعدها، والسريعة تُفتح بعد أول توصيلة فيه. ما لُعب مرة يبقى مفتوحًا. */
 export function unlocked(id: MissionId, s: Save): boolean {
-  if (id in s.stars) return true; const line = MISSIONS[id].line, all = missionsOf(line); if (!lineOpen(line, s)) return false;
+  if (id in s.stars) return true; if (id.startsWith('hard-')) return 'rimal-1' in s.stars; const line = MISSIONS[id].line, all = missionsOf(line); if (!lineOpen(line, s)) return false;
   if (id.startsWith('quick-')) return all[0]! in s.stars;
   const i = all.indexOf(id); return i === 0 || all[i - 1]! in s.stars;
 }

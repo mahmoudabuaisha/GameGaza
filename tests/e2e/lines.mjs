@@ -1,11 +1,11 @@
-// يكمل المهمات الست والثلاثين على كل الخطوط: يختارها من خريطة القطاع، ويقودها السائق الآلي حتى التقرير، ويفشل عند أي خطأ.
-// PART=1/4 يشغّل ربع المهمات، فتعمل الأرباع بالتوازي. يحتاج خادمًا جاهزًا (URL) أو npm run build قبله.
+// يكمل المهمات الاثنتين والأربعين على كل الخطوط: يختارها من خريطة القطاع، ويقودها السائق الآلي حتى التقرير، ويفشل عند أي خطأ.
+// ONLY=hard-fuel,hard-flood لمهمات بعينها. PART=1/4 يشغّل ربع المهمات، فتعمل الأرباع بالتوازي. يحتاج خادمًا جاهزًا (URL) أو npm run build قبله.
 import { chromium } from 'playwright';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 const out = 'tests/e2e/shots'; mkdirSync(out, { recursive: true }); const [part, of] = (process.env.PART ?? '1/1').split('/').map(Number);
-const ids = readdirSync('src/data/levels').map((f) => f.slice(0, -5)), mine = ids.filter((_, i) => i % of === part - 1);
+const ids = readdirSync('src/data/levels').map((f) => f.slice(0, -5)), only = process.env.ONLY?.split(','), mine = (only ? ids.filter((i) => only.includes(i)) : ids).filter((_, i) => i % of === part - 1);
 let url = process.env.URL, server;
 if (!url) { const port = 4300 + part; server = spawn('node_modules/.bin/vite', ['preview', '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true }); url = `http://localhost:${port}/play/`; for (let i = 0; i < 120; i++) { try { if ((await fetch(url)).ok) break; } catch { await new Promise((r) => setTimeout(r, 250)); } } }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), size = part % 2 ? [390, 844] : [844, 390];
@@ -24,7 +24,7 @@ try {
     const r = await p.evaluate(async () => {
       const { game: g, run } = window.__aid; g.toLoading(); g.arrange(); g.startDrive(); let turns = 0;
       while (g.state !== 'report' && turns++ < 60000) { if (g.state === 'drive') { if (run(420) === 'drive') return { stuck: [g.level.id, g.body.x | 0, g.body.z | 0] }; await 0; } g.step(); if (g.family) g.give(g.family.want); if (g.state === 'extra') g.sendExtra(); }
-      return { state: g.state, best: g.save.stars[g.level.id].best, stars: g.save.stars[g.level.id].stars, served: g.served, families: g.level.families, sec: Math.round(g.seconds), par: g.level.parTime };
+      return { state: g.state, best: g.save.stars[g.level.id].best, stars: g.save.stars[g.level.id].stars, served: g.served, families: g.level.families, fuel: Math.round(g.fuel), sec: Math.round(g.seconds), par: g.level.parTime };
     });
     assert.equal(r.stuck, undefined, `${id} علقت ${JSON.stringify(r)}`); assert.equal(r.state, 'report'); assert.equal(r.served, r.families); assert.ok(r.best >= 50, `${id} ${r.best}`); await frames(2); assert.deepEqual(await cut(), [], `تقرير ${id}`);
     console.log('✓', id, JSON.stringify(r));

@@ -3,11 +3,11 @@
 // الاستعمال: npm run plan -- shati     (المواصفات في tools/levels.mjs)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gameRoads, lineDist, load, network } from './osm.mjs';
-import { LINES } from './levels.mjs';
+import { HARD, LINES } from './levels.mjs';
 
-const id = process.argv[2], spec = LINES[id], src = load(id), net = network(src), { Roads, Path } = await gameRoads(), roads = new Roads(net);
+const id = process.argv[2], hard = process.argv[3] === 'hard', base = hard && JSON.parse(readFileSync(`src/data/levels/${id}-1.json`, 'utf8')), spec = hard ? { ...LINES[id], levels: HARD[id] } : LINES[id], src = load(id), net = hard ? JSON.parse(readFileSync(`src/data/maps/${id}.json`, 'utf8')) : network(src), { Roads, Path } = await gameRoads(), roads = new Roads(net);
 let seed = (spec.seed ?? 1) * 7919; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }, pick = (a) => a[Math.floor(rnd() * a.length)];
-const xs = roads.nodes.map((n) => n[0]), zs = roads.nodes.map((n) => n[1]), X = [Math.min(...xs) + 130, Math.max(...xs) - 130], Z = [Math.min(...zs) + 130, Math.max(...zs) - 130];
+const xs = roads.nodes.map((n) => n[0]), zs = roads.nodes.map((n) => n[1]), X = [Math.min(...xs) + (hard ? 40 : 130), Math.max(...xs) - (hard ? 40 : 130)], Z = [Math.min(...zs) + (hard ? 40 : 130), Math.max(...zs) - (hard ? 40 : 130)];
 const inside = (p) => p[0] > X[0] && p[0] < X[1] && p[1] > Z[0] && p[1] < Z[1], coastD = (p) => (src.coast.length ? lineDist(p, src.coast) : 1e9);
 const blds = src.ways.filter((w) => w.tags.building && w.refs.length > 3).map((w) => { const p = w.refs.map((r) => src.raw.get(r)); return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]; });
 const crowd = (p, r) => blds.reduce((n, b) => n + (Math.hypot(b[0] - p[0], b[1] - p[1]) < r ? 1 : 0), 0);
@@ -36,14 +36,15 @@ function check(net2, depot, stops, L) {
   if (sharp(path, 8, path.length - 60) < -0.1 || sharp(path, 8, 34) < 0.97) return null;
   for (const [i, s] of stopS.entries()) if (sharp(path, s - 20, s + 4) < 0.96 || !okSide(path, s, stops[i]) || path.project(...stops[i].at, s).d > 3) return null;
   if (!okSide(path, 15, depot)) return null;
+  if (hard && (path.project(...base.landmark.at).d < base.landmark.radius * 0.6 || stops.some((s) => Math.hypot(s.at[0] - base.landmark.at[0], s.at[1] - base.landmark.at[1]) < base.landmark.radius + 26))) return null;
   // لا يمر المسار من أمام محطة قبل دورها، حتى لا يلتبس على اللاعب
   for (const [i, s] of stopS.entries()) for (let u = 0; u < s - 40; u += 8) { const q = path.at(u); if (Math.hypot(q.x - stops[i].at[0], q.z - stops[i].at[1]) < 16) return null; }
   return t;
 }
 const t0 = Date.now(); let best = null;
-const depots = spots.filter((s) => s.cls <= 2 && (!spec.coastDepot || s.coast < spec.coastDepot));
+const depots = hard ? [{ at: base.depot, room: [9, 9], dir: [1, 0], coast: 0 }] : spots.filter((s) => (hard ? Math.hypot(s.at[0] - base.depot[0], s.at[1] - base.depot[1]) < 6 : s.cls <= 2) && (!spec.coastDepot || s.coast < spec.coastDepot));
 if (!depots.length) throw new Error('لا يوجد مكان للمخزن');
-while (Date.now() - t0 < 25000 && !(best && best.score > (spec.enough ?? 99))) {
+while (Date.now() - t0 < (hard ? 9000 : 25000) && !(best && best.score > (spec.enough ?? 99))) {
   const depot = pick(depots), got = []; let score = 0;
   for (const L of spec.levels) {
     let ok = null;
@@ -66,6 +67,7 @@ while (Date.now() - t0 < 25000 && !(best && best.score > (spec.enough ?? 99))) {
     score += Math.min(0.5, new Set(Array.from({ length: 40 }, (_, i) => { const q = ok.t.path.at((i / 40) * ok.t.trip); return roads.nearest(q.x, q.z).edge; })).size / 40);
   }
   if (got.length < spec.levels.length) continue;
+  if (hard) { if (!best || score > best.score) best = { score, depot, got, lm: base.landmark.at }; continue; }
   // المعلم: متسع قريب يُرى من أول الطريق في كل مراحل الخط
   let lm = null;
   for (let k = 0; k < 260; k++) {
@@ -81,7 +83,7 @@ if (!best) throw new Error(`لم أجد مسارات صالحة لخط ${id}`);
 spec.levels.forEach((L, i) => {
   const g = best.got[i], file = `src/data/levels/${L.id}.json`, old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}, n = L.stops, each = Math.floor(L.families / n), who = L.speakers ?? spec.speakers;
   const { key, ...rest } = L; for (const k of ['trip', 'stops', 'coast', 'closed', 'speakers']) delete rest[k]; // شروط البحث لا تُحفظ في المرحلة
-  const data = { id: L.id, line: id, map: id, weather: 'clear', vehicle: 'pickup', quick: false, festive: false, mud: 0, puddles: 0, convoy: false, ...rest, parTime: L.parTime ?? old.parTime ?? Math.round(g.t.trip / 4.2), depot: best.depot.at, landmark: { type: spec.landmark.type, at: best.lm, radius: spec.landmark.radius }, closed: g.closed ?? [], stops: g.stops.map((s, k) => ({ at: s.at, families: k < n - 1 ? each : L.families - each * (n - 1), nameKey: `stop.${key ?? L.id.replace('-', '')}.${'abcd'[k]}`, speaker: who[k % who.length] })) };
+  const data = { id: L.id, line: id, map: id, weather: 'clear', vehicle: 'pickup', quick: false, festive: false, mud: 0, puddles: 0, convoy: false, ...rest, parTime: L.parTime ?? old.parTime ?? Math.round(g.t.trip / 4.2), depot: hard ? base.depot : best.depot.at, landmark: { type: spec.landmark.type, at: best.lm, radius: spec.landmark.radius }, closed: g.closed ?? [], stops: g.stops.map((s, k) => ({ at: s.at, families: k < n - 1 ? each : L.families - each * (n - 1), nameKey: `stop.${key ?? L.id.replace('-', '')}.${'abcd'[k]}`, speaker: who[k % who.length] })) };
   writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
 });
 console.log(id, best.score.toFixed(2), 'spots', spots.length, best.got.map((g) => `${Math.round(g.t.trip)}م${g.closed ? ' (بديل)' : ''}`).join('، '), 'المعلم', best.lm);

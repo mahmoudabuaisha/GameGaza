@@ -1,0 +1,58 @@
+{
+  "id": "hard-signal",
+  "line": "nasr",
+  "map": "nasr",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "morning",
+  "aid": "bread",
+  "trailer": "open",
+  "cargo": {
+    "bread": 16
+  },
+  "signal": true,
+  "families": 12,
+  "potholes": 18,
+  "traffic": 7,
+  "crossings": 5,
+  "seed": 331,
+  "parTime": 244,
+  "depot": [
+    -206.6,
+    538
+  ],
+  "landmark": {
+    "type": "clock",
+    "at": [
+      -107,
+      475
+    ],
+    "radius": 13
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -7.7,
+        267.8
+      ],
+      "families": 6,
+      "nameKey": "stop.hard.signal.a",
+      "speaker": "zaki"
+    },
+    {
+      "at": [
+        438.3,
+        69.9
+      ],
+      "families": 6,
+      "nameKey": "stop.hard.signal.b",
+      "speaker": "umSaeed"
+    }
+  ]
+}

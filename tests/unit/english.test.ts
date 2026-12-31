@@ -12,7 +12,7 @@ describe('الإنجليزية', () => {
   let m: Record<string, Record<string, unknown>> = {};
   beforeAll(async () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'be-human-aid-lang' ? 'en' : null), setItem: () => {} }); vi.resetModules();
-    m = { strings: await import('../../src/data/strings'), dialogue: await import('../../src/data/dialogue'), aid: await import('../../src/data/aid'), vehicles: await import('../../src/data/vehicles'), balance: await import('../../src/config/balance') };
+    m = { strings: await import('../../src/data/strings'), dialogue: await import('../../src/data/dialogue'), aid: await import('../../src/data/aid'), vehicles: await import('../../src/data/vehicles'), balance: await import('../../src/config/balance'), diary: await import('../../src/data/diary'), families: await import('../../src/gameplay/distribution') };
   });
   afterAll(() => { vi.unstubAllGlobals(); vi.resetModules(); });
   it('لا حرف عربي ولا نص فارغ في بيانات الواجهة', () => {

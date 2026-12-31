@@ -13,6 +13,7 @@ export const STOPS = {
   'stop.deir1.a': 'حارة العجوة', 'stop.deir1.b': 'حارة السعف', 'stop.deir1.c': 'حارة الناطور', 'stop.deir2.a': 'حارة الفرن', 'stop.deir2.b': 'حارة القطايف', 'stop.deir2.c': 'حارة الندى', 'stop.deir3.a': 'حارة الأرجوحة', 'stop.deir3.b': 'حارة المعمول', 'stop.deir3.c': 'حارة الزينة', 'stop.deir3.d': 'حارة العيدية',
   'stop.khan1.a': 'حارة البوابة', 'stop.khan1.b': 'حارة الخان', 'stop.khan2.a': 'حارة الرحى', 'stop.khan2.b': 'حارة السنابل', 'stop.khan3.a': 'حارة النجمة', 'stop.khan3.b': 'حارة الحكواتي',
   'stop.mawasi1.a': 'ساحة الطيارات', 'stop.mawasi1.b': 'ساحة الكثبان', 'stop.mawasi2.a': 'ساحة الشوادر', 'stop.mawasi2.b': 'ساحة التينة', 'stop.mawasi3.a': 'ساحة القمر', 'stop.mawasi3.b': 'ساحة الموقد', 'stop.mawasi3.c': 'ساحة الصبح',
+  'stop.hard.water.a': 'حارة المزراب', 'stop.hard.water.b': 'حارة الدلو', 'stop.hard.water.c': 'حارة الندى', 'stop.hard.signal.a': 'حارة الحمام الزاجل', 'stop.hard.signal.b': 'حارة الراديو', 'stop.hard.fuel.a': 'حارة الموقد', 'stop.hard.fuel.b': 'حارة البابور', 'stop.hard.move.a': 'حارة الشنطة', 'stop.hard.move.b': 'حارة المفتاح', 'stop.hard.school.a': 'حارة الطبشورة', 'stop.hard.school.b': 'حارة الدفتر', 'stop.hard.flood.a': 'ساحة الوتد', 'stop.hard.flood.b': 'ساحة الدفا',
   'stop.quick.bread.a': 'حارة الشبابيك', 'stop.quick.flour.a': 'حارة الطابون', 'stop.quick.hot.a': 'حارة الفانوس',
   'stop.quick.veg.a': 'حارة الدالية', 'stop.quick.water.a': 'حارة الزير', 'stop.quick.gift': 'حارة المراجيح',
 } as const;
@@ -69,6 +70,13 @@ export const MISSIONS = {
   'quick-veg': m('zawaida', 'صناديق الخضرة', 'طين وحفر، واللي مش مربوط بيطير'),
   'quick-water': m('jabalia', 'ميّ للحارة', 'الميّ بتتحرّك، فاللفّة بدها هداوة'),
   'quick-gift': m('rimal', 'طرود العيد', 'فوانيس وزينة، والأولاد مستنيين'),
+  // أيام صعبة: كل مهمة عن أزمة موثّقة في دفتر الأيام
+  'hard-water': m('jabalia', 'دور الميّ', 'ستة لترات للواحد باليوم، وكل نقطة محسوبة'),
+  'hard-signal': m('nasr', 'بلا شبكة', 'الاتصالات بتقطع، وأبو العبد حافظ الدرب'),
+  'hard-fuel': m('nuseirat', 'آخر لتر سولار', 'اللي بالخزان بيكفّي إذا سقت بهداوة'),
+  'hard-move': m('deir', 'يوم الرحيل', 'الناس نازحة عالطريق، والدور إلهم'),
+  'hard-school': m('khan', 'جرس الخيمة', 'المدرسة صارت خيمة، والجرس لسا بيرن'),
+  'hard-flood': m('mawasi', 'ليلة الغرق', 'الخيام غرقت، والحرامات لازم توصل ناشفة'),
 };
 export type MissionId = keyof typeof MISSIONS;
 export const MISSION_IDS = Object.keys(MISSIONS) as MissionId[];
