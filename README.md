@@ -4,7 +4,9 @@
 
 > المخزن ونقاط التوزيع والعائلات من خيال اللعبة. لا تستعملها للوصول إلى أي مساعدة فعلية.
 
-**الحالة:** عشرة خطوط من الرمال إلى خيام المواصي، فيها 30 مرحلة و6 مهمات سريعة. بالعربية والإنجليزية، وتعمل دون إنترنت بعد أول زيارة. الباقي هو النشر، وتفصيله في [PLAN.md](PLAN.md).
+**العب الآن:** <https://mahmoudabuaisha.github.io/GameGaza/>
+
+**الحالة:** عشرة خطوط من الرمال إلى خيام المواصي، فيها 30 مرحلة و6 مهمات سريعة. بالعربية والإنجليزية، وتعمل دون إنترنت بعد أول زيارة. تفاصيل العمل في [PLAN.md](PLAN.md).
 
 ![صفحة التعريف](public/hero.jpg)
 ![القيادة](docs/drive.jpg)
@@ -65,6 +67,10 @@ tools         استخراج OpenStreetMap، الأيقونات، اللقطات
 3. أضف عنوان المهمة وأسماء المحطات (خيالية) في `src/data/strings.ar.ts` و`strings.en.ts`؛ الاختبارات ترفض أي نص بلا ترجمة. نوع المعونة `aid` والمقطورة المعارة `trailer` من `aid.ts` و`vehicles.ts`.
 4. شغّل `npm run test`: يتأكد أن المسار ممكن وأن كل نقطة قابلة للوصول.
 
+## النشر
+
+كل push يمر بالفحص والاختبارات والبناء في `.github/workflows/site.yml`، وما يصل إلى `main` يُنشر على GitHub Pages، ثم يُفتح الرابط المنشور ويُختبر دون شبكة. يلزم مرة واحدة: Settings ثم Pages ثم Source: **GitHub Actions**. المسار الأساسي يُؤخذ من اسم المستودع، فتغيير الاسم لا يحتاج تعديلًا في الكود، بل في الرابط أعلى هذا الملف فقط.
+
 ## الرخصة
 
 لم تُحدَّد رخصة الكود بعد. اسم بي هيومان وشعارها غير مشمولين بأي رخصة. المصادر في [CREDITS.md](CREDITS.md).
@@ -80,4 +86,4 @@ npm install
 npm run dev
 ```
 
-Then open <http://localhost:5173/play/>. Built with TypeScript, Vite and three.js; every model, texture and sound is generated in code. Street geometry © OpenStreetMap contributors (ODbL). Ten lines from Rimal to the Mawasi tents are playable: 30 levels and 6 quick missions, with rain, night, mud, closed roads and convoys. The interface is in Arabic and English, and the game is an installable PWA that works offline after the first visit. The roadmap is in [PLAN.md](PLAN.md). No code license has been chosen yet, and the Be Human name and logo are not covered by any.
+Then open <http://localhost:5173/play/>. Play it at <https://mahmoudabuaisha.github.io/GameGaza/>. Built with TypeScript, Vite and three.js; every model, texture and sound is generated in code. Street geometry © OpenStreetMap contributors (ODbL). Ten lines from Rimal to the Mawasi tents are playable: 30 levels and 6 quick missions, with rain, night, mud, closed roads and convoys. The interface is in Arabic and English, and the game is an installable PWA that works offline after the first visit. The roadmap is in [PLAN.md](PLAN.md). No code license has been chosen yet, and the Be Human name and logo are not covered by any.

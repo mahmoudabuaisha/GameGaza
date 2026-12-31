@@ -20,10 +20,12 @@ function serviceWorker(): Plugin {
     },
   };
 }
+/** صورة المشاركة تحتاج رابطًا كاملًا، ولا يُعرف إلا وقت النشر. */
+const share: Plugin = { name: 'aid-share', transformIndexHtml: (h) => (process.env.SITE_URL ? h.replace('content="./hero.jpg"', `content="${process.env.SITE_URL}hero.jpg"`) : h) };
 // BASE_PATH يُضبط وقت النشر على اسم المستودع، والمسارات النسبية تعمل تحت أي مجلد.
 export default defineConfig({
   base: process.env.BASE_PATH ?? './',
-  plugins: [serviceWorker()],
+  plugins: [serviceWorker(), share],
   build: {
     target: ['es2020', 'safari15'],
     rollupOptions: { input: { landing: resolve(import.meta.dirname, 'index.html'), play: resolve(import.meta.dirname, 'play/index.html') } },
