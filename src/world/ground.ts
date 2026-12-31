@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { P, Roads } from './roads';
-import { asphalt, drift, paving, sand } from './textures';
+import { asphalt, drift, paving, sand, track } from './textures';
 
 /** شريط بين إزاحتين على جانبي خط، مع وصل زوايا سليم. */
 function ribbon(pts: P[], o0: number, o1: number, pos: number[], uv: number[], world: number, y: number) {
@@ -56,7 +56,7 @@ export function trim(pts: P[], a: number, b: number): P[] {
   return cut(cut(pts, a).reverse(), b).reverse();
 }
 
-export function makeGround(roads: Roads, texSize: number): THREE.Group {
+export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet = false): THREE.Group {
   const g = new THREE.Group();
   const layer = (geom: THREE.BufferGeometry, m: THREE.MeshStandardMaterialParameters, order: number, transparent = false) => {
     const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ roughness: 0.96, depthWrite: order === -10, transparent, polygonOffset: true, polygonOffsetFactor: -(order + 10), polygonOffsetUnits: -(order + 10) * 6, ...m }));
@@ -66,11 +66,13 @@ export function makeGround(roads: Roads, texSize: number): THREE.Group {
   const x0 = Math.min(...xs) - 500, x1 = Math.max(...xs) + 500, z0 = Math.min(...zs) - 500, z1 = Math.max(...zs) + 500, W = 11;
   const gp: number[] = [], gu: number[] = [];
   quad(gp, gu, [x0, z0], [x1, z0], [x1, z1], [x0, z1], 0, [x0 / W, z0 / W], [x1 / W, z0 / W], [x1 / W, z1 / W], [x0 / W, z1 / W]);
-  layer(geo(gp, gu), { map: sandTex }, -10);
+  layer(geo(gp, gu), { map: sandTex, color: new THREE.Color(tint).multiplyScalar(wet ? 0.72 : 1), roughness: wet ? 0.8 : 0.96 }, -10);
 
   const walk: [number[], number[]] = [[], []], kerb: [number[], number[]] = [[], []], road: [number[], number[]] = [[], []], sandy: [number[], number[]] = [[], []], marks: [number[], number[]] = [[], []];
+  const dirt: [number[], number[]] = [[], []];
   for (const e of roads.edges) {
     const w = e.hw;
+    if (e.surf) { ribbon(e.pts, -w - 1.3, w + 1.3, ...dirt, 0, 0.012); continue; } // طريق ترابي: أخاديد عجلات وحواف ناعمة
     ribbon(e.pts, -w - 2.6, w + 2.6, ...walk, 5, 0.01);
     ribbon(e.pts, -w - 0.22, w + 0.22, ...kerb, 3, 0.015);
     ribbon(e.pts, -w, w, ...road, 13, 0.02);
@@ -85,14 +87,16 @@ export function makeGround(roads: Roads, texSize: number): THREE.Group {
     }
   }
   roads.nodes.forEach((n, i) => {
-    const w = Math.max(...roads.edges.filter((e) => e.a === i || e.b === i).map((e) => e.hw));
+    const paved = roads.edges.filter((e) => (e.a === i || e.b === i) && !e.surf); if (!paved.length) return;
+    const w = Math.max(...paved.map((e) => e.hw));
     disc(n, w + 2.6, ...walk, 5, 0.01); disc(n, w + 0.22, ...kerb, 3, 0.015); disc(n, w, ...road, 13, 0.02);
   });
   layer(geo(...walk), { map: paving(texSize / 2) }, -9);
   layer(geo(...kerb), { color: 0xa39885 }, -8.5);
   const asp = asphalt(texSize);
-  layer(geo(...road), { map: asp, roughness: 0.92 }, -8);
-  layer(geo(...sandy), { map: drift(), transparent: true }, -7, true);
+  layer(geo(...road), wet ? { map: asp, color: 0x7d8288, roughness: 0.3, envMapIntensity: 1.6 } : { map: asp, roughness: 0.92 }, -8);
+  if (dirt[0].length) layer(geo(...dirt), { map: track(texSize), transparent: true, color: wet ? 0x8f8478 : tint, roughness: wet ? 0.55 : 0.96 }, -7.5, true);
+  layer(geo(...sandy), { map: drift(), transparent: true, color: new THREE.Color(tint).multiplyScalar(wet ? 0.72 : 1) }, -7, true);
   layer(geo(...marks), { color: 0xe9e2cf, transparent: true, opacity: 0.55 }, -6, true);
   return g;
 }

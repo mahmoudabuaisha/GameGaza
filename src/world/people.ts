@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, turned, loft, type Vec3 } from './build';
+import { coarse } from './props';
 import { pick, type Rng } from '../core/math';
 
 export type Look = 'man' | 'woman' | 'elder' | 'elderW' | 'boy' | 'girl' | 'crewMan' | 'crewWoman' | 'abuAbed' | 'umKhalil';
@@ -98,6 +99,7 @@ export class Crowd {
   group = new THREE.Group();
   people: Person[] = [];
   private meshes = new Map<Look, { mesh: THREE.InstancedMesh; anim: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute }>();
+  /** نسخ خفيفة بلا ظل لمن هم أبعد من بضعة عشر مترًا */ private lows = new Map<Look, { mesh: THREE.InstancedMesh; anim: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute }>();
   private vest: THREE.InstancedMesh;
   private boxes: THREE.InstancedMesh;
   constructor(vestColor: number, vestLabel: THREE.Texture, boxGeo: THREE.BufferGeometry, cap = 40, shadows = true) {
@@ -117,13 +119,14 @@ objectNormal=rx(ang)*objectNormal;`)
         .replace('#include <begin_vertex>', `vec3 transformed=position; transformed.y-=pv; transformed=rx(ang)*transformed; transformed.y+=pv; transformed.y+=abs(cos(iAnim.x))*.035*iAnim.y;`);
     };
     for (const look of LOOKS) {
-      const g = figure(look, vestColor), n = look === 'abuAbed' || look === 'umKhalil' ? 1 : look.startsWith('crew') ? 6 : cap;
+      const full = figure(look, vestColor), n = look === 'abuAbed' || look === 'umKhalil' ? 1 : look.startsWith('crew') ? 6 : cap;
+      for (const [g, bag] of [[full, this.meshes], ...(n === cap ? [[coarse(full, 0.075), this.lows]] : [])] as [THREE.BufferGeometry, typeof this.meshes][]) {
       const mesh = new THREE.InstancedMesh(g, mat, n);
       const anim = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), dye = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       g.setAttribute('iAnim', anim); g.setAttribute('iDye', dye);
-      mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0;
-      this.meshes.set(look, { mesh, anim, dye });
-      this.group.add(mesh);
+      mesh.castShadow = shadows && bag === this.meshes; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0;
+      bag.set(look, { mesh, anim, dye });
+      this.group.add(mesh); }
     }
     const vg = new THREE.PlaneGeometry(0.27, 0.12); vg.rotateY(Math.PI); vg.translate(0, 1.235, -0.158);
     this.vest = new THREE.InstancedMesh(vg, new THREE.MeshStandardMaterial({ map: vestLabel, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }), 14);
@@ -138,15 +141,17 @@ objectNormal=rx(ang)*objectNormal;`)
     return p;
   }
   remove(p: Person) { const i = this.people.indexOf(p); if (i >= 0) this.people.splice(i, 1); }
-  update(dt: number, cx: number, cz: number, range: number) {
-    const n = new Map<Look, number>(); let v = 0, b = 0;
+  update(dt: number, cx: number, cz: number, range: number, view: { x: number; z: number; dx: number; dz: number } | null = null) {
+    const n = new Map<Look, number>(), nl = new Map<Look, number>(); let v = 0, b = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), t = new THREE.Vector3();
     for (const p of this.people) {
       p.phase += dt * (p.stride > 0 ? 7.5 : p.pose === 2 ? 5 : 1.2);
       if (!p.visible || Math.hypot(p.x - cx, p.z - cz) > range) continue;
-      const slot = this.meshes.get(p.look)!, i = n.get(p.look) ?? 0;
+      if (view && (p.x - view.x) * view.dx + (p.z - view.z) * view.dz < -9) continue; // خلف الكاميرا
+      const eye = view ? Math.hypot(p.x - view.x, p.z - view.z) : 0;
+      const far = eye > 21 && this.lows.has(p.look), slot = (far ? this.lows : this.meshes).get(p.look)!, cnt = far ? nl : n, i = cnt.get(p.look) ?? 0;
       if (i >= slot.mesh.instanceMatrix.count) continue;
-      n.set(p.look, i + 1);
+      cnt.set(p.look, i + 1);
       m.compose(t.set(p.x, p.y, p.z), q.setFromEuler(e.set(0, p.h, p.tilt, 'YXZ')), s.setScalar(p.scale));
       slot.mesh.setMatrixAt(i, m);
       slot.anim.setXYZ(i, p.phase, p.stride, p.pose);
@@ -156,7 +161,7 @@ objectNormal=rx(ang)*objectNormal;`)
       }
       if (p.pose === 1 && b < 24) this.boxes.setMatrixAt(b++, new THREE.Matrix4().copy(m).multiply(new THREE.Matrix4().makeTranslation(...([0, 1.02, 0.52] as Vec3)).scale(new THREE.Vector3(0.62, 0.62, 0.62))));
     }
-    for (const [look, o] of this.meshes) { o.mesh.count = n.get(look) ?? 0; o.mesh.visible = o.mesh.count > 0; o.mesh.instanceMatrix.needsUpdate = o.anim.needsUpdate = o.dye.needsUpdate = true; }
+    for (const [bag, cnt] of [[this.meshes, n], [this.lows, nl]] as const) for (const [look, o] of bag) { o.mesh.count = cnt.get(look) ?? 0; o.mesh.visible = o.mesh.count > 0; o.mesh.instanceMatrix.needsUpdate = o.anim.needsUpdate = o.dye.needsUpdate = true; }
     this.vest.count = v; this.boxes.count = b; this.vest.visible = v > 0; this.boxes.visible = b > 0; this.vest.instanceMatrix.needsUpdate = this.boxes.instanceMatrix.needsUpdate = true;
   }
 }

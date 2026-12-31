@@ -1,22 +1,48 @@
 {
   "id": "quick-hot",
-  "line": "rimal",
-  "map": "rimal",
+  "line": "nuseirat",
+  "map": "nuseirat",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": true,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
   "timeOfDay": "noon",
   "aid": "hot",
-  "families": 5,
-  "parTime": 160,
-  "seed": 37,
-  "vehicle": "pickup",
   "trailer": "insulated",
-  "cargo": {"pot": 9},
-  "depot": [-215, 492],
-  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
-  "stops": [{"at": [-30, 272], "families": 5, "nameKey": "stop.quick.hot", "speaker": "umSaeed"}],
-  "potholes": 14,
-  "puddles": 0,
-  "traffic": 6,
-  "crossings": 2,
-  "quick": true,
-  "festive": false
+  "cargo": {
+    "pot": 9
+  },
+  "families": 5,
+  "potholes": 12,
+  "traffic": 7,
+  "crossings": 3,
+  "seed": 617,
+  "parTime": 90,
+  "depot": [
+    429,
+    -225.5
+  ],
+  "landmark": {
+    "type": "souq",
+    "at": [
+      382,
+      -227
+    ],
+    "radius": 15
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        499,
+        -561.2
+      ],
+      "families": 5,
+      "nameKey": "stop.quick.hot.a",
+      "speaker": "warda"
+    }
+  ]
 }

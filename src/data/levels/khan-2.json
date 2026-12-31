@@ -1,0 +1,57 @@
+{
+  "id": "khan-2",
+  "line": "khan",
+  "map": "khan",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 8,
+  "convoy": true,
+  "timeOfDay": "noon",
+  "aid": "flour",
+  "trailer": "tarp",
+  "cargo": {
+    "flour": 9
+  },
+  "families": 14,
+  "potholes": 30,
+  "traffic": 6,
+  "crossings": 6,
+  "seed": 911,
+  "parTime": 405,
+  "depot": [
+    -954.6,
+    -1591.6
+  ],
+  "landmark": {
+    "type": "castle",
+    "at": [
+      -924,
+      -1498
+    ],
+    "radius": 18
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -1149.4,
+        -608.6
+      ],
+      "families": 7,
+      "nameKey": "stop.khan2.a",
+      "speaker": "zaki"
+    },
+    {
+      "at": [
+        -966.8,
+        -321.2
+      ],
+      "families": 7,
+      "nameKey": "stop.khan2.b",
+      "speaker": "warda"
+    }
+  ]
+}

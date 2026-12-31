@@ -1,0 +1,57 @@
+{
+  "id": "jabalia-1",
+  "line": "jabalia",
+  "map": "jabalia",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "morning",
+  "aid": "water",
+  "trailer": "tank",
+  "cargo": {
+    "water": 10
+  },
+  "families": 12,
+  "potholes": 34,
+  "traffic": 4,
+  "crossings": 4,
+  "seed": 503,
+  "parTime": 175,
+  "depot": [
+    793.3,
+    121.8
+  ],
+  "landmark": {
+    "type": "watertower",
+    "at": [
+      779,
+      78
+    ],
+    "radius": 12
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        857.5,
+        -9.2
+      ],
+      "families": 6,
+      "nameKey": "stop.jabalia1.a",
+      "speaker": "umSaeed"
+    },
+    {
+      "at": [
+        742.2,
+        -487.1
+      ],
+      "families": 6,
+      "nameKey": "stop.jabalia1.b",
+      "speaker": "zaki"
+    }
+  ]
+}

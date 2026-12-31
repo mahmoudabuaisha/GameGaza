@@ -1,13 +1,15 @@
 import { BRAND } from '../config/brand';
-import { DIFFICULTY } from '../config/balance';
+import { BALANCE, DIFFICULTY } from '../config/balance';
+import { LINE_IDS, type LineId } from '../data/lines';
+import STRIP from '../data/strip.json';
 import type { Sound } from '../core/audio';
 import { exportSave, importSave, writeSave, type Difficulty, type QualityPref, type Save } from '../core/save';
 import { AID, ITEMS, type AidType, type ItemKind, type ParcelSpec, type Rule } from '../data/aid';
 import { LINES, MISSION_IDS, MISSIONS, type MissionId } from '../data/strings.ar';
 import { TRAILERS, UPGRADE_PRICES, UPGRADES, VEHICLES, type TrailerId, type UpgradeId, type VehicleId } from '../data/vehicles';
-import { SPEAKERS, type Speaker } from '../data/dialogue.ar';
+import { DIALOGUE, SPEAKERS, type Neighbour, type Speaker } from '../data/dialogue.ar';
 import { cells, condition, crushed } from '../gameplay/cargo';
-import { buy, nextMission, priceOf, unlocked, type Good } from '../gameplay/progress';
+import { buy, lineOpen, lineStars, nextMission, priceOf, unlocked, type Good } from '../gameplay/progress';
 import type { Family } from '../gameplay/distribution';
 import type { Game, Report, State } from '../gameplay/game';
 import { icon } from './icons';
@@ -32,11 +34,11 @@ export class UI {
 <section class="screen menu" data-s="menu"><div class="side">
   <h1>${BRAND.game}</h1><p class="lead">سوق المقطورة، حافظ على الحمولة، وسلّم كل عيلة نصيبها.</p>
   <button class="tape" data-a="paper">يلا نشتغل</button>
-  <div class="row"><button class="slip" data-a="book">دفتر المهمات</button><button class="slip" data-a="garage">الكراج</button></div>
+  <div class="row"><button class="slip" data-a="book">خريطة القطاع</button><button class="slip" data-a="garage">الكراج</button></div>
   <div class="row"><button class="slip" data-a="settings">الإعدادات</button><button class="slip" data-a="about">عن اللعبة</button></div>
   <p class="best" id="best"></p></div></section>
 <section class="screen paper" data-s="paper"><div class="ncr"><article class="sheet" id="paper" aria-labelledby="mt"></article></div>
-  <div class="actions"><button class="tape" data-a="loading">استلم وحمّل</button><button class="slip" data-a="book">الدفتر</button></div></section>
+  <div class="actions"><button class="tape" data-a="loading">استلم وحمّل</button><button class="slip" data-a="book">الخريطة</button></div></section>
 <section class="screen paper" data-s="book"><div class="ncr"><article class="sheet" id="book"></article></div><div class="actions"><button class="slip" data-a="menu">رجوع</button></div></section>
 <section class="screen garage" data-s="garage"><div class="tray" id="garage"></div></section>
 <section class="screen paper" data-s="extra"><div class="ncr"><article class="sheet" id="extra"></article></div><div class="actions"><button class="tape" data-a="extra">وصّلها بنفسك</button><button class="slip" data-a="send">خلّي حمّودة يوصلها</button></div></section>
@@ -85,7 +87,7 @@ export class UI {
     const g = this.game; if (!g) return; this.sound.start();
     if (a !== 'give' && a !== 'auto') this.sound.tap();
     const shut = () => $<HTMLDialogElement>('#dlg').close();
-    if (a === 'paper') void g.toPaper(nextMission(this.save)); else if (a === 'next') { const n = nextMission(this.save); if (n in this.save.stars) g.toBook(); else void g.toPaper(n); } else if (a === 'again') void g.toPaper(); else if (a === 'mission') void g.toPaper(el!.dataset.k as MissionId); else if (a === 'book') g.toBook(); else if (a === 'garage') g.toGarage(); else if (a === 'extra') g.startExtra(); else if (a === 'send') g.sendExtra(); else if (a === 'tab') { this.tab = el!.dataset.k as Tab; g.front = this.tab === 'vehicle'; this.garage(); } else if (a === 'look') this.lookAt(g, el!.dataset.k!); else if (a === 'take') this.take(g); else if (a === 'upgrade') this.purchase(g, { type: 'upgrade', id: el!.dataset.k as UpgradeId }); else if (a === 'export') this.download(); else if (a === 'replace') this.replace(); else if (a === 'loading') g.toLoading(); else if (a === 'menu') { shut(); g.toMenu(); } else if (a === 'auto') g.arrange(); else if (a === 'rotate') g.rotate(); else if (a === 'drive') g.startDrive(); else if (a === 'pause') g.togglePause(); else if (a === 'camera') g.toggleCamera();
+    if (a === 'paper') void g.toPaper(nextMission(this.save)); else if (a === 'next') { const n = nextMission(this.save); if (n in this.save.stars || !unlocked(n, this.save)) { this.line = g.level.line; g.toBook(); } else void g.toPaper(n); } else if (a === 'again') void g.toPaper(); else if (a === 'mission') void g.toPaper(el!.dataset.k as MissionId); else if (a === 'book') { this.line = g.level.line; g.toBook(); } else if (a === 'line') { this.line = el!.dataset.k as LineId; this.book(); this.refocus(`#book .lrow[data-k="${this.line}"]`); } else if (a === 'garage') g.toGarage(); else if (a === 'extra') g.startExtra(); else if (a === 'send') g.sendExtra(); else if (a === 'tab') { this.tab = el!.dataset.k as Tab; g.front = this.tab === 'vehicle'; this.garage(); } else if (a === 'look') this.lookAt(g, el!.dataset.k!); else if (a === 'take') this.take(g); else if (a === 'upgrade') this.purchase(g, { type: 'upgrade', id: el!.dataset.k as UpgradeId }); else if (a === 'export') this.download(); else if (a === 'replace') this.replace(); else if (a === 'loading') g.toLoading(); else if (a === 'menu') { shut(); g.toMenu(); } else if (a === 'auto') g.arrange(); else if (a === 'rotate') g.rotate(); else if (a === 'drive') g.startDrive(); else if (a === 'pause') g.togglePause(); else if (a === 'camera') g.toggleCamera();
     else if (a === 'give') g.give(el!.dataset.k as Rule); else if (a === 'settings') this.settings(); else if (a === 'about') this.about(); else if (a === 'close') shut();
     else if (a === 'recover') { shut(); g.recover(); } else if (a === 'restart') { shut(); void g.toPaper(); }
   }
@@ -101,19 +103,38 @@ export class UI {
   }
   // ---- دفتر المهمات وورقة المهمة
   private book() {
-    const row = (id: MissionId) => { const m = MISSIONS[id], open = unlocked(id, this.save), r = this.save.stars[id]; return `<li><button class="mrow" data-a="mission" data-k="${id}" ${open ? '' : 'disabled'}><span><b>${m.title}</b><small>${open ? m.note : id.startsWith('quick-') ? 'بتفتح بعد أول توصيلة' : 'خلّص اللي قبلها'}</small></span>${open ? `<span class="ms" role="img" aria-label="${r ? `${r.stars} من 3 نجوم` : 'لسا ما انلعبت'}">${[1, 2, 3].map((i) => `<i class="${r && i <= r.stars ? 'on' : ''}">${icon.star}</i>`).join('')}</span>` : icon.lock}</button></li>`; };
-    const quick = MISSION_IDS.filter((i) => i.startsWith('quick-')), line = MISSION_IDS.filter((i) => !i.startsWith('quick-'));
-    $('#book').innerHTML = `<header><div><h2>دفتر المهمات</h2><p>كل المخازن ونقاط التوزيع من خيال اللعبة</p></div></header><h3>${LINES.rimal}</h3><ul class="mlist">${line.map(row).join('')}</ul><h3>مهمات سريعة</h3><ul class="mlist">${quick.map(row).join('')}</ul>`;
+    this.line ??= this.game!.level.line; const S = this.save, cur = this.line;
+    const stars = (id: MissionId) => { const r = S.stars[id]; return `<span class="ms" role="img" aria-label="${r ? `${r.stars} من 3 نجوم` : 'لسا ما انلعبت'}">${[1, 2, 3].map((i) => `<i class="${r && i <= r.stars ? 'on' : ''}">${icon.star}</i>`).join('')}</span>`; };
+    const row = (id: MissionId) => { const m = MISSIONS[id], open = unlocked(id, S), quick = id.startsWith('quick-'); return `<li><button class="mrow" data-a="mission" data-k="${id}" ${open ? '' : 'disabled'}><span><b>${m.title}</b><small>${quick ? '<em>سريعة</em> ' : ''}${open ? m.note : quick ? 'بتفتح بعد أول توصيلة بالخط' : lineOpen(m.line, S) ? 'خلّص اللي قبلها' : 'الخط لسا مسكّر'}</small></span>${open ? stars(id) : icon.lock}</button></li>`; };
+    const lines = LINE_IDS.map((l, i) => {
+      const open = lineOpen(l, S), on = l === cur, prev = LINE_IDS[i - 1], n = lineStars(l, S);
+      return `<li class="${on ? 'on' : ''}"><button class="lrow" data-a="line" data-k="${l}" aria-expanded="${on}"><i class="no">${i + 1}</i><span><b>${LINES[l].name}</b><small>${open || !prev ? LINES[l].note : `بيفتح بـ ${BALANCE.unlockLine} نجوم من ${LINES[prev].name}، ومعك ${lineStars(prev, S)}`}</small></span>${open ? `<span class="tally"><b>${n}</b> من 9 ${icon.star}</span>` : icon.lock}</button>${on ? `<ul class="mlist">${MISSION_IDS.filter((m) => MISSIONS[m].line === l).map(row).join('')}</ul>` : ''}</li>`;
+    }).join('');
+    $('#book').innerHTML = `<header><div><h2>خريطة القطاع</h2><p>كل المخازن ونقاط التوزيع من خيال اللعبة</p></div></header><div class="strip">${this.strip(cur)}<ol class="lines">${lines}</ol></div>`;
+    $('#book .lines .on').scrollIntoView({ block: 'nearest' });
+  }
+  /** خريطة القطاع: حدود مبسّطة ودبوس لكل خط، والدبابيس مزاحة عن موقعها حتى لا تتراكب في الشمال. */
+  private strip(cur: LineId) {
+    const pts: string[] = []; for (let i = 0; i < STRIP.outline.length; i += 2) pts.push(`${STRIP.outline[i]},${STRIP.outline[i + 1]}`);
+    const pin: Record<LineId, [number, number]> = { rimal: [160, 118], shati: [168, 66], nasr: [216, 26], shujaiya: [326, 146], jabalia: [318, 76], nuseirat: [122, 158], zawaida: [214, 246], deir: [72, 196], khan: [152, 338], mawasi: [24, 244] };
+    const one = (l: LineId, i: number) => { const [x, y] = STRIP.at[l] as [number, number], [px, py] = pin[l], open = lineOpen(l, this.save); return `<g class="pin ${l === cur ? 'on' : ''} ${open ? '' : 'shut'}" data-a="line" data-k="${l}"><path d="M${x} ${y}L${px} ${py}"/><circle class="dot" cx="${x}" cy="${y}" r="5"/><circle class="badge" cx="${px}" cy="${py}" r="19"/><text x="${px}" y="${py + 7}">${i + 1}</text></g>`; };
+    const order = [...LINE_IDS].sort((a, b) => Number(a === cur) - Number(b === cur));
+    return `<svg class="gmap" viewBox="0 0 362 447" role="img" aria-label="خريطة قطاع غزة، والخط المختار ${LINES[cur].name}"><path class="land" d="M${pts.join('L')}Z"/><g class="waves" aria-hidden="true"><path d="M24 90q9-8 18 0t18 0 18 0M60 34q9-8 18 0t18 0M16 160q9-8 18 0t18 0"/></g><text class="sea" x="78" y="116">البحر المتوسط</text>${order.map((l) => one(l, LINE_IDS.indexOf(l))).join('')}</svg>`;
   }
   private paper(g: Game) {
     const L = g.level, m = MISSIONS[L.id as MissionId], A = AID[L.aid], opt = (id: string, name: string, cur: string, more = '') => `<option value="${id}" ${id === cur ? 'selected' : ''}>${name}${more}</option>`;
-    $('#paper').innerHTML = `<header><div><h2 id="mt">${m.title}</h2><p>من مخزن ${BRAND.org}</p></div></header>
-  <dl><div><dt>الوجهة</dt><dd>${L.stops.map((q) => q.name).join('، وبعدها ')}</dd></div><div><dt>العائلات</dt><dd>${fams(L.families)}</dd></div><div><dt>المعونة</dt><dd>${A.name}<small>${A.effect}</small></dd></div><div><dt>الظرف</dt><dd>${m.note}</dd></div>
+    $('#paper').innerHTML = `<header><div><h2 id="mt">${m.title}</h2><p>${LINES[L.line].name}، من مخزن ${BRAND.org}</p></div></header>
+  <dl><div><dt>الوجهة</dt><dd>${L.stops.map((q) => q.name).join('، وبعدها ')}</dd></div><div><dt>العائلات</dt><dd>${fams(L.families)}</dd></div><div><dt>المعونة</dt><dd>${A.name}<small>${A.effect}</small></dd></div><div><dt>الظرف</dt><dd>${m.note}${this.hazards(L)}</dd></div>
   <div><dt><label for="pv">المركبة</label></dt><dd><select id="pv">${this.save.owned.vehicles.map((v) => opt(v, VEHICLES[v].name, g.vehicleId)).join('')}</select></dd></div><div><dt><label for="pt">المقطورة</label></dt><dd><select id="pt">${g.trailers.map((t) => opt(t, TRAILERS[t].name, g.trailerId, this.save.owned.trailers.includes(t) ? '' : ' (إعارة)')).join('')}</select></dd></div></dl>
   <p class="fit" id="fit" aria-live="polite"></p><p class="fict">المخزن ونقاط التوزيع من خيال اللعبة، ومش مواقع حقيقية.</p><div class="stamp" aria-hidden="true">صادر<br>من المخزن</div>`;
     const fit = () => { const over = g.weight > g.V.cap, good = g.T.best.includes(L.aid); $('#fit').innerHTML = `<span class="${over ? 'warn' : 'ok'}">${over ? '!' : '✓'} الوزن ${g.weight} كيلو، والمركبة مرتاحة لحد ${g.V.cap}</span><span class="${good ? 'ok' : 'warn'}">${good ? '✓ المقطورة مناسبة' : '! في مقطورة أنسب لهالمعونة'}</span>`; };
     $<HTMLSelectElement>('#pv').onchange = (e) => { const v = (e.target as HTMLSelectElement).value as VehicleId; this.save.pick.vehicle = v; writeSave(this.save); g.equip(v, g.trailerId); g.resetRun(); fit(); };
     $<HTMLSelectElement>('#pt').onchange = (e) => { g.equip(g.vehicleId, (e.target as HTMLSelectElement).value as TrailerId); g.resetRun(); fit(); }; fit();
+  }
+  /** ملصقات الظرف الخاص: مطر، ليل، طين، طريق مغلق، قافلة. */
+  private hazards(L: Game['level']) {
+    const t = [L.weather === 'rain' && 'مطر: الفرامل أبطأ', L.timeOfDay === 'night' && 'سواقة ليلية', L.mud > 0 && 'طين عالطريق', L.closed.length > 0 && 'شارع مسكّر', L.convoy && 'قافلة من مركبتين', L.stops.length > 2 && `${L.stops.length} محطات`].filter(Boolean);
+    return t.length ? `<span class="hz">${t.map((x) => `<i>${x}</i>`).join('')}</span>` : '';
   }
   private extra(g: Game) {
     $('#extra').innerHTML = `<header><div><h2>رحلة تكميلية</h2><p>ورقة تعويض من المخزن</p></div></header><p class="lead2">هاي الأصناف تعبت بالطريق، وجهّزنا بدلها. نصيب العائلات محفوظ.</p><ul class="lost">${g.losses.map(([k, n]) => `<li><span class="gp gp-${k}"></span><b>${ITEMS[k].name}</b><i>${n}</i></li>`).join('')}</ul><p>المشوار قصير، وبيبدأ من نقطة تعبئة قريبة. إذا راح حمّودة لحاله بياخد وقت أطول.</p>`;
@@ -220,9 +241,11 @@ export class UI {
   report(r: Report) {
     const d = [['سلامة الحمولة', r.cargo, 40], ['دقة التوزيع', r.accuracy, 30], ['ثقة الأهالي', r.trust, 20], ['الوقت', r.time, 10]] as const;
     const t = Object.entries({ 3: 'ولا أروع! الحارة كلها بتحكي عن سواقتك.', 2: 'شغل نظيف، والكل أخذ نصيبه.', 1: 'وصلت، والمرة الجاي بتكون أهدى.', 0: 'العائلات أخذت حصتها. جرّب مرة ثانية بهداوة.' }).find(([k]) => +k === r.stars)![1];
-    const quote = r.stars === 3 ? ['أبو نبيل', REPORT3[this.game!.level.aid]] : r.stars === 2 ? ['أم سعيد', 'الترتيب حلو، ما حدا وقف زيادة عن حدا.'] : ['أبو نبيل', 'المهم وصلتوا بالسلامة، والباقي بيتصلّح.'];
-    $('#report').innerHTML = `<header><div><h2>تقرير الميدان</h2><p>${LINES.rimal}، ${MISSIONS[this.game!.level.id as MissionId].title}</p></div><p class="tot"><b>${r.total}</b><span>من 100</span></p></header>
-<div class="stars" role="img" aria-label="${r.stars} من 3 نجوم">${[1, 2, 3].map((i) => `<span class="${i <= r.stars ? 'on' : ''}" style="--i:${i}">${icon.star}</span>`).join('')}</div><p class="verdict">${t}</p>
+    const L = this.game!.level, who = L.stops[L.stops.length - 1]!.speaker as Neighbour, own = DIALOGUE[who], quote = [SPEAKERS[who], r.stars === 3 ? REPORT3[L.aid] : r.stars === 2 ? own[(r.total + r.correct) % own.length]! : 'المهم وصلتوا بالسلامة، والباقي بيتصلّح.'];
+    const fin = L.id === 'mawasi-3' && r.stars ? '<p class="fin">وصلت المعونة لآخر خيمة. عشر خطوط من البحر للرمل، والفريق كله بيقولك: يعطيك العافية يا كابتن.</p>' : '';
+    const i = LINE_IDS.indexOf(L.line), nxt = LINE_IDS[i + 1], opened = nxt && r.opened ? `<p class="opened">${icon.star}<span>انفتح خط ${LINES[nxt].name}</span></p>` : '';
+    $('#report').innerHTML = `<header><div><h2>تقرير الميدان</h2><p>خط ${LINES[L.line].name}، ${MISSIONS[this.game!.level.id as MissionId].title}</p></div><p class="tot"><b>${r.total}</b><span>من 100</span></p></header>
+<div class="stars" role="img" aria-label="${r.stars} من 3 نجوم">${[1, 2, 3].map((i) => `<span class="${i <= r.stars ? 'on' : ''}" style="--i:${i}">${icon.star}</span>`).join('')}</div><p class="verdict">${t}</p>${fin}${opened}
 <table><caption class="sr">تفصيل النتيجة</caption>${d.map(([n, v, m]) => `<tr><th scope="row">${n}</th><td class="bar"><i style="--v:${v / m}"></i></td><td>${v} من ${m}</td></tr>`).join('')}</table>
 <ul class="facts"><li>${r.served === 1 ? 'عيلة وحدة استلمت' : `${fams(r.served)} استلمت`}، والصح من أول مرة ${r.correct}</li><li>${r.spoiled ? `${r.spoiled} أصناف تلفت، وعوّضناها برحلة تكميلية` : 'ولا صنف تلف'}</li><li>الوقت ${mmss(r.seconds)}، و+${r.earned} نقطة أثر</li></ul>
 <blockquote><p>«${quote[1]}»</p><cite>${quote[0]}، من أهل الحارة</cite></blockquote>`;
@@ -244,7 +267,7 @@ export class UI {
     const d = this.open(`<h2>الإعدادات</h2><fieldset><legend>الصعوبة</legend>${r('difficulty', s.difficulty, (Object.keys(DIFFICULTY) as Difficulty[]).map((k) => [k, DIFFICULTY[k].name, DIFFICULTY[k].note]))}</fieldset><fieldset class="four"><legend>جودة الصورة</legend>${r('quality', s.quality, [['auto', 'تلقائي'], ['low', 'خفيفة'], ['medium', 'وسط'], ['high', 'عالية']])}</fieldset><fieldset><legend>الصوت والتحكم</legend><div class="mini">${this.toggles()}<label><input type="checkbox" data-k="swap" ${s.swap ? 'checked' : ''}><span>بدّل جهة الأزرار</span></label></div></fieldset><fieldset class="two"><legend>مين بيسوق؟</legend>${r('driver', s.driver, [['man', 'سائق'], ['woman', 'سائقة']])}</fieldset><fieldset><legend>نسخة من تقدّمك</legend><div class="row"><button class="slip" data-a="export">نزّل نسخة</button><label class="slip" for="imp">رجّع نسخة</label><input class="sr" id="imp" type="file" accept=".json,application/json"></div><p class="note" id="impmsg" role="status">الحفظ على جهازك بس، وما بنبعته لحدا.</p></fieldset><button class="tape" data-a="close">تمام</button>`); this.wire(d);
     $<HTMLInputElement>('#imp').onchange = async (e) => { e.stopPropagation(); const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; const got = f.size < 200000 ? importSave(await f.text()) : null, m = $('#impmsg'); this.incoming = got; m.innerHTML = got ? `هاي النسخة فيها ${got.points} نقطة و${Object.keys(got.stars).length} مهمات. تقدّمك الحالي بينمسح. <button class="slip" data-a="replace">استبدل تقدّمي</button>` : 'هاد الملف مش نسخة من هاللعبة. اختار الملف اللي نزّلته من هون.'; };
   }
-  private incoming: Save | null = null;
+  private incoming: Save | null = null; private line: LineId | null = null;
   private download() { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([exportSave(this.save)], { type: 'application/json' })); a.href = u; a.download = 'aid-game-save.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
   private replace() { if (!this.incoming) return; writeSave(this.incoming); location.reload(); }
   private about() { this.open(`<h2>عن اللعبة</h2><p>لعبة عن فريق ميداني بيوصّل المعونة لأهل الحارة، باسم ${BRAND.org}. الناس والعائلات فيها من الخيال.</p><p><b>المخزن ونقاط التوزيع مش مواقع حقيقية.</b> لا تعتمد عليها للوصول لأي مساعدة.</p><p>شكل الشوارع من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© المساهمون في OpenStreetMap</a>، والمباني والمحلات من تأليف اللعبة.</p><p class="keys"><b>على الكمبيوتر:</b> الأسهم أو WASD للسواقة، Space فرامل، H زمور، C كاميرا، R رجوع للطريق، Esc إيقاف.</p><button class="tape" data-a="close">رجوع</button>`); }

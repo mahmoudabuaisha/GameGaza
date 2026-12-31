@@ -1,7 +1,7 @@
 {
   "name": "be-human-aid-game",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "node tests/e2e/level1.mjs && node tests/e2e/systems.mjs",
+    "e2e:lines": "node tests/e2e/lines.mjs",
+    "plan": "node tools/plan.mjs",
     "map": "node tools/fetch-osm.mjs"
   },
   "dependencies": {

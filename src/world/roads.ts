@@ -9,11 +9,17 @@ export interface MapData {
   /** [عقدة أ، عقدة ب، الصنف، اتجاه واحد، رقم الاسم، نقاط وسطية] */
   edges: (number | number[])[][];
   buildings: (number | number[])[][];
+  /** نصف عرض كل صنف من الشوارع، ونوع أرضيته: 0 إسفلت، 1 تراب، 2 رمل */
+  widths?: number[]; surface?: number[];
+  /** خط الساحل من الجنوب إلى الشمال، والبحر على يساره (الغرب) */
+  coast?: number[];
 }
 export type P = [number, number];
-export interface Edge { a: number; b: number; cls: number; oneway: boolean; name: string; pts: P[]; hw: number; len: number }
+export interface Edge { a: number; b: number; cls: number; oneway: boolean; name: string; pts: P[]; hw: number; len: number; surf: number; closed: boolean }
 export interface Near { d: number; hw: number; x: number; z: number; dx: number; dz: number; edge: number }
 
+/** حاجز يقطع طريقًا مغلقًا. */
+export interface Barrier { x: number; z: number; dx: number; dz: number; hw: number }
 const HALF_WIDTH = [5.6, 5.6, 4.4, 3.4];
 /** ما بعد حافة الإسفلت: كتف رملي تُسمح القيادة عليه ببطء، ثم رصيف مغلق. */
 export const SHOULDER = 1.1;
@@ -24,8 +30,9 @@ export class Roads {
   edges: Edge[];
   private grid = new Map<number, [number, number][]>();
   private adj: number[][];
+  barriers: Barrier[] = [];
 
-  constructor(data: MapData) {
+  constructor(data: MapData, closed: number[][] = []) {
     this.nodes = data.nodes.map((n) => [n[0]!, n[1]!]);
     this.adj = this.nodes.map(() => []);
     this.edges = data.edges.map((e, i) => {
@@ -37,7 +44,7 @@ export class Roads {
       this.adj[b]!.push(i);
       let len = 0;
       for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]);
-      return { a, b, cls, oneway: !!ow, name: data.names[nm] ?? '', pts, hw: HALF_WIDTH[cls]!, len };
+      return { a, b, cls, oneway: !!ow, name: data.names[nm] ?? '', pts, hw: (data.widths ?? HALF_WIDTH)[cls]!, len, surf: data.surface?.[cls] ?? 0, closed: false };
     });
     this.edges.forEach((e, ei) => {
       for (let k = 1; k < e.pts.length; k++) {
@@ -52,6 +59,21 @@ export class Roads {
           }
       }
     });
+    for (const c of closed) {
+      const i = this.snap([c[0]!, c[1]!]).edge, e = this.edges[i]!; e.closed = true;
+      for (const s of e.len > 46 ? [13, e.len - 13] : [e.len / 2]) { const [a, b] = this.slice(i, Math.max(0, s - 1), Math.min(e.len, s + 1)) as [P, P], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; this.barriers.push({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, hw: e.hw }); }
+    }
+  }
+
+  /** الرحلة كاملة: المخزن ← المحطات، ثم امتداد يكمله السير. stopS أبعاد المحطات بالمتر. */
+  trip(depot: P, stops: P[]): { path: Path; stopS: number[]; trip: number } {
+    const legs: P[] = [], pts = [depot, ...stops], stopS: number[] = [];
+    for (let i = 1; i < pts.length; i++) {
+      const n = legs.length, a = legs[n - 2], b = legs[n - 1], leg = this.route(pts[i - 1]!, pts[i]!, a && b ? [b[0] - a[0], b[1] - a[1]] : undefined);
+      legs.push(...(i > 1 ? leg.slice(1) : leg)); stopS.push(new Path(legs).length);
+    }
+    const n = legs.length, a = legs[n - 2]!, b = legs[n - 1]!; legs.push(...this.runout(b, [b[0] - a[0], b[1] - a[1]], 120).slice(1));
+    return { path: new Path(legs), stopS, trip: stopS[stopS.length - 1]! };
   }
 
   degree(n: number) { return this.adj[n]!.length; }
@@ -77,6 +99,7 @@ export class Roads {
 
   /** إزاحة ترجع النقطة إلى المنطقة المسموحة، أو null إذا كانت داخلها. */
   push(x: number, z: number): P | null {
+    for (const b of this.barriers) { const u = (x - b.x) * b.dx + (z - b.z) * b.dz, v = (x - b.x) * b.dz - (z - b.z) * b.dx; if (Math.abs(u) < 1.1 && Math.abs(v) < b.hw + 3) { const o = (u < 0 ? -1.1 : 1.1) - u; return [b.dx * o, b.dz * o]; } }
     const n = this.nearest(x, z);
     if (!n || n.d <= SHOULDER) return null;
     const over = n.d - SHOULDER, l = n.d + n.hw || 1;
@@ -108,8 +131,8 @@ export class Roads {
       open.delete(u);
       done.add(u);
       for (const ei of this.adj[u]!) {
-        if (out !== null && ei === s.edge) continue;
-        const e = this.edges[ei]!, v = e.a === u ? e.b : e.a;
+        const e = this.edges[ei]!; if (e.closed || (out !== null && ei === s.edge)) continue;
+        const v = e.a === u ? e.b : e.a;
         if (done.has(v)) continue;
         const c = cost.get(u)! + e.len * (e.oneway && e.b === u ? wrong : 1);
         if (c < (cost.get(v) ?? Infinity)) { cost.set(v, c); prev.set(v, [u, ei]); open.add(v); }
@@ -141,8 +164,8 @@ export class Roads {
       const a = out[out.length - 2]!, b = out[out.length - 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       let best = -0.3, next = -1, pts: P[] = [];
       for (const i of this.adj[node]!) {
-        if (used.has(i)) continue;
-        const e = this.edges[i]!, w = e.a === node ? e.pts : [...e.pts].reverse(), m = Math.hypot(w[1]![0] - w[0]![0], w[1]![1] - w[0]![1]) || 1;
+        const e = this.edges[i]!; if (used.has(i) || e.closed) continue;
+        const w = e.a === node ? e.pts : [...e.pts].reverse(), m = Math.hypot(w[1]![0] - w[0]![0], w[1]![1] - w[0]![1]) || 1;
         const dot = ((w[1]![0] - w[0]![0]) * (b[0] - a[0]) + (w[1]![1] - w[0]![1]) * (b[1] - a[1])) / (m * l);
         if (dot > best) { best = dot; next = i; pts = w; }
       }

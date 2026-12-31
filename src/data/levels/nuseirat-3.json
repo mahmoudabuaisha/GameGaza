@@ -1,0 +1,57 @@
+{
+  "id": "nuseirat-3",
+  "line": "nuseirat",
+  "map": "nuseirat",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "night",
+  "aid": "hot",
+  "trailer": "insulated",
+  "cargo": {
+    "pot": 10
+  },
+  "families": 13,
+  "potholes": 18,
+  "traffic": 6,
+  "crossings": 5,
+  "seed": 613,
+  "parTime": 210,
+  "depot": [
+    429,
+    -225.5
+  ],
+  "landmark": {
+    "type": "souq",
+    "at": [
+      382,
+      -227
+    ],
+    "radius": 15
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        172.2,
+        -425.5
+      ],
+      "families": 6,
+      "nameKey": "stop.nuseirat3.a",
+      "speaker": "warda"
+    },
+    {
+      "at": [
+        314.3,
+        -91.5
+      ],
+      "families": 7,
+      "nameKey": "stop.nuseirat3.b",
+      "speaker": "abuNabil"
+    }
+  ]
+}

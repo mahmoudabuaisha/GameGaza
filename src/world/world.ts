@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LIGHT } from '../config/balance';
+import { BALANCE, LIGHT, type TimeOfDay } from '../config/balance';
 import { BRAND } from '../config/brand';
-import { pick, rng } from '../core/math';
+import { clamp, pick, rng } from '../core/math';
+import { THEMES, type LineId, type Theme } from '../data/lines';
 import type { AidType, ItemKind } from '../data/aid';
 import type { TrailerId, VehicleId } from '../data/vehicles';
 import type { Tier } from '../core/quality';
@@ -10,16 +11,18 @@ import type { Pothole } from '../vehicles/physics';
 import { makeBuildings, type Clear } from './buildings';
 import { makeGround } from './ground';
 import { purge } from './build';
+import { buildLandmark, type Landmark, type LandmarkType } from './landmarks';
+import { makeRain, makeSea } from './weather';
 import { Crowd, type Person } from './people';
 import { defineProps, Instancer } from './props';
 import { Path, SHOULDER, type MapData, type P, Roads } from './roads';
-import { facades, label, pothole, puddle, signs, soft } from './textures';
+import { facades, label, mud, pothole, puddle, signs, soft, windowsLit } from './textures';
 import { itemGeometry, trafficModel } from '../vehicles/models';
 
 export interface StopData { at: P; families: number; name: string; speaker: string }
 export interface LevelData {
-  id: string; line: string; map: string; timeOfDay: keyof typeof LIGHT; aid: AidType; vehicle: VehicleId; trailer: TrailerId; quick: boolean; festive: boolean; families: number; parTime: number; seed: number;
-  cargo: Partial<Record<ItemKind, number>>; depot: P; landmark: { type: 'garden'; at: P; radius: number };
+  id: string; line: LineId; map: string; timeOfDay: TimeOfDay; aid: AidType; vehicle: VehicleId; trailer: TrailerId; quick: boolean; festive: boolean; families: number; parTime: number; seed: number;
+  cargo: Partial<Record<ItemKind, number>>; depot: P; landmark: { type: LandmarkType; at: P; radius: number }; weather: 'clear' | 'rain'; mud: number; convoy: boolean; closed: P[];
   stops: StopData[]; potholes: number; puddles: number; traffic: number; crossings: number;
 }
 /** نقطة على المسار مع اتجاه السير واتجاه اليمين. */
@@ -45,26 +48,18 @@ export class World {
   sun: THREE.DirectionalLight;
   sky: THREE.Mesh;
   zone: THREE.Group;
+  theme: Theme; night: boolean; rain: THREE.LineSegments | null = null; sea: THREE.Mesh | null = null; coast: P[] = [];
+  /** بقع الطين: تُبطئ ولا تكسر */
+  muds: { x: number; z: number; r: number }[] = []; private lamp: THREE.PointLight | null = null; private sway: Landmark['sway'] = [];
   private kids: { p: Person; a: number; r: number; c: P }[] = [];
   private ball: THREE.Mesh;
   private cloths: THREE.Mesh[] = [];
   private t = 0;
 
   constructor(map: MapData, public level: LevelData, tier: Tier) {
-    const L = LIGHT[level.timeOfDay], r = rng(level.seed);
-    this.roads = new Roads(map);
-    // المسار الكامل: المخزن ← المحطات
-    const legs: P[] = [];
-    const pts: P[] = [level.depot, ...level.stops.map((s) => s.at)];
-    const stopS: number[] = [];
-    for (let i = 1; i < pts.length; i++) {
-      const n = legs.length, a = legs[n - 2], b = legs[n - 1], leg = this.roads.route(pts[i - 1]!, pts[i]!, a && b ? [b[0] - a[0], b[1] - a[1]] : undefined);
-      legs.push(...(i > 1 ? leg.slice(1) : leg));
-      stopS.push(new Path(legs).length);
-    }
-    this.trip = stopS[stopS.length - 1]!;
-    { const n = legs.length, a = legs[n - 2]!, b = legs[n - 1]!; legs.push(...this.roads.runout(b, [b[0] - a[0], b[1] - a[1]], 120).slice(1)); }
-    this.path = new Path(legs);
+    const L = LIGHT[level.timeOfDay], r = rng(level.seed), th = (this.theme = THEMES[level.line]), wet = level.weather === 'rain'; this.night = !!L.night;
+    this.roads = new Roads(map, level.closed);
+    const { path, stopS, trip } = this.roads.trip(level.depot, level.stops.map((q) => q.at)); this.path = path; this.trip = trip;
 
     // ---- الإضاءة والسماء
     const dir = new THREE.Vector3(...L.sun).normalize();
@@ -76,8 +71,10 @@ export class World {
     c.left = -R; c.right = R; c.top = R; c.bottom = -R; c.near = 1; c.far = 220;
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 3;
     this.group.add(this.sun, this.sun.target, new THREE.HemisphereLight(L.hemi, L.ground, L.hemi_i));
-    this.sky = makeSky(dir, L.skyTop, L.skyLow, L.fog);
+    this.sky = makeSky(dir, L.skyTop, L.skyLow, L.fog, L.cover, this.night);
     this.group.add(this.sky);
+    if (map.coast) { for (let i = 0; i < map.coast.length; i += 2) this.coast.push([map.coast[i]!, map.coast[i + 1]!]); this.sea = makeSea(this.coast, dir, L.skyTop, L.fog, this.night); this.group.add(this.sea); }
+    if (wet) { this.rain = makeRain(tier.id === 'low' ? 420 : 1100); this.group.add(this.rain); }
 
     // ---- مواقع خالية من المباني: المخزن والمحطات والمعلم
     const depotPose = this.pose(9), clears: Clear[] = [];
@@ -88,8 +85,8 @@ export class World {
     const lm: P = [level.landmark.at[0], level.landmark.at[1]];
     clears.push({ x: lm[0], z: lm[1], r: level.landmark.radius });
 
-    this.group.add(makeGround(this.roads, tier.texture));
-    const built = makeBuildings(map, this.roads, clears, level.seed, facades(tier.texture * 2), signs(FONT), tier.detail);
+    this.group.add(makeGround(this.roads, tier.texture, th.sand, wet));
+    const built = makeBuildings(map, this.roads, clears, level.seed, facades(tier.texture * 2), signs(FONT), tier.detail, th, (x, z) => this.path.project(x, z).d, this.night ? windowsLit(tier.texture) : null, (x, z) => this.shore(x, z) > 12);
     this.group.add(built.group);
 
     // ---- الأدوات والنباتات
@@ -97,7 +94,7 @@ export class World {
     for (const kind of ['sedan', 'van'] as const) { const m = trafficModel(kind); I.define(`p_${kind}`, m.body, matte, 120, 0.2); I.define(`g_${kind}`, m.glass, pane, 120); }
     for (const b of built.roofs) {
       if (r() < 0.75) for (let i = 0; i < 1 + Math.floor(r() * 3); i++) I.put('tank', b.x + (i - 1) * 1.25, b.y, b.z + (r() - 0.5), r() * 6, 1, pick(r, [0x23211f, 0x2b5f93, 0xd9d6cc, 0x23211f]));
-      if (r() < 0.35 && b.r > 4.5) I.put('solar', b.x + 1, b.y, b.z + 2.6, 0);
+      if (r() < (this.night ? 0.6 : 0.35) && b.r > 4.5) I.put('solar', b.x + 1, b.y, b.z + 2.6, 0);
       if (r() < 0.4) I.put('dish', b.x - 1.8, b.y, b.z - 1.5, r() * 6);
     }
     for (const a of built.awnings) I.put('awning', a.x, a.y, a.z, a.h, [a.w * 0.96, 1, 1], pick(r, [0xb5402f, 0x2f7d5f, 0xd9b04a, 0x3f6f9c, 0xd8d0bd]));
@@ -110,20 +107,24 @@ export class World {
       const spot = (s: number, off: number): P | null => { const q = p.at(s), P0: P = [q.x - q.dz * off, q.z + q.dx * off]; const n = this.roads.nearest(P0[0], P0[1]); return n && n.d < SHOULDER + 0.35 ? null : P0; };
       for (let s = a; s < b; s += 31) {
         const q = spot(s, e.hw + 2.0); if (!q) { last = null; continue; }
-        const d = p.at(s), h = Math.atan2(d.dx, d.dz); I.put('pole', q[0], 0, q[1], h);
+        const d = p.at(s), h = Math.atan2(d.dx, d.dz);
+        if (this.night) { const lx = q[0] + d.dz * 1.5, lz = q[1] - d.dx * 1.5; I.put('lamp', q[0] + d.dx * 1.2, 0, q[1] + d.dz * 1.2, h); I.put('bulb', lx + d.dx * 1.2, 4.72, lz + d.dz * 1.2); I.put('pool', lx + d.dz * 1.4, 0.06, lz - d.dx * 1.4, 0, 1); }
+        if (!th.poles) continue;
+        I.put('pole', q[0], 0, q[1], h);
         if (last) for (const o of [-0.75, 0, 0.75]) for (let k = 0; k < 8; k++) for (const t of [k / 8, (k + 1) / 8]) wires.push(last[0] + (q[0] - last[0]) * t - d.dz * o, 7.2 - Math.sin(t * Math.PI) * 0.75, last[1] + (q[1] - last[1]) * t + d.dx * o);
         last = q;
       }
       for (let s = a + 5; s < b; s += 5.5 + r() * 5) for (const side of [1, -1]) {
         const q0 = p.at(s), k = r(), q = spot(s + 0.01, side * (e.hw + 2.15)); if (!q || busy(q[0], q[1], -1)) continue;
         const face = Math.atan2(q0.dz * side, -q0.dx * side), along = Math.atan2(q0.dx, q0.dz);
-        if (k < 0.12 && e.cls < 2) { I.put('treeTrunk', q[0], 0, q[1], r() * 6, 0.9 + r() * 0.3); I.put('treeLeaf', q[0], 0, q[1], r() * 6, 0.9 + r() * 0.3); }
-        else if (k < 0.2 && e.cls < 2) { I.put('stall', q[0], 0, q[1], face, 0.95); I.put('umbrella', q[0], 0, q[1], face, 0.95, pick(r, [0xc23a28, 0x2f7d5f, 0xe0b04a, 0xe9e2d2, 0x2f6fa3])); this.stander(r, q[0] + q0.dx * 1.4, q[1] + q0.dz * 1.4, face); }
-        else if (k < 0.29) { const kind = r() < 0.75 ? 'sedan' : 'van', o = spot(s + 0.01, side * (e.hw + 1.9)); if (o) { const col = pick(r, [0xe5e1d6, 0xb0aca2, 0xd9b233, 0x7f2f28, 0x35506b, 0x8d8a83]); I.put(`p_${kind}`, o[0], 0, o[1], along + (side > 0 ? 0 : Math.PI), 1, col); I.put(`g_${kind}`, o[0], 0, o[1], along + (side > 0 ? 0 : Math.PI)); s += 2; } }
-        else if (k < 0.35) for (let i = 0; i < 2 + r() * 3; i++) I.put('crate', q[0] + (r() - 0.5) * 1.3, i > 2 ? 0.38 : 0, q[1] + (r() - 0.5) * 1.3, r() * 6);
-        else if (k < 0.39) I.put('rubble', q[0], -0.12, q[1], r() * 6, 0.27);
-        else if (k < 0.42) I.put('barrel', q[0], 0, q[1], r() * 6, 1, pick(r, [0x2f6fa3, 0x8a4a2c, 0x55524c]));
-        else if (k < 0.56 && ei % 2 === 0) this.stander(r, q[0], q[1], face + (r() - 0.5) * 2);
+        let c = th.trees; const under = (w: number) => k < (c += w);
+        if (k < c && e.cls < 2) { const palm = th.palms > 0.5, n = palm ? 'palm' : 'tree', v = 0.9 + r() * 0.3; I.put(`${n}Trunk`, q[0], 0, q[1], r() * 6, v); I.put(`${n}Leaf`, q[0], 0, q[1], r() * 6, v); }
+        else if (under(th.stalls) && (e.cls < 2 || th.stalls > 0.15)) { I.put('stall', q[0], 0, q[1], face, 0.95); I.put('umbrella', q[0], 0, q[1], face, 0.95, pick(r, [0xc23a28, 0x2f7d5f, 0xe0b04a, 0xe9e2d2, 0x2f6fa3])); this.stander(r, q[0] + q0.dx * 1.4, q[1] + q0.dz * 1.4, face); }
+        else if (under(th.parked)) { const kind = r() < 0.75 ? 'sedan' : 'van', o = spot(s + 0.01, side * (e.hw + 1.9)); if (o) { const col = pick(r, [0xe5e1d6, 0xb0aca2, 0xd9b233, 0x7f2f28, 0x35506b, 0x8d8a83]); I.put(`p_${kind}`, o[0], 0, o[1], along + (side > 0 ? 0 : Math.PI), 1, col); I.put(`g_${kind}`, o[0], 0, o[1], along + (side > 0 ? 0 : Math.PI)); s += 2; } }
+        else if (under(0.06)) for (let i = 0; i < 2 + r() * 3; i++) I.put('crate', q[0] + (r() - 0.5) * 1.3, i > 2 ? 0.38 : 0, q[1] + (r() - 0.5) * 1.3, r() * 6);
+        else if (under(th.heaps)) I.put('rubble', q[0], -0.12, q[1], r() * 6, 0.27);
+        else if (under(0.03)) I.put('barrel', q[0], 0, q[1], r() * 6, 1, pick(r, [0x2f6fa3, 0x8a4a2c, 0x55524c]));
+        else if (under(0.14) && ei % 2 === 0) this.stander(r, q[0], q[1], face + (r() - 0.5) * 2);
       }
     });
     // الأراضي الخالية: خيام ونخيل وأشجار وركام، حتى لا يبقى فراغ أجرد
@@ -131,11 +132,13 @@ export class World {
     const bx = this.roads.nodes.map((n) => n[0]), bz = this.roads.nodes.map((n) => n[1]);
     for (let x = Math.min(...bx); x < Math.max(...bx); x += 9) for (let z = Math.min(...bz); z < Math.max(...bz); z += 9) {
       const X = x + r() * 5, Z = z + r() * 5, d = this.roads.nearest(X, Z, true)!, k = r();
-      if (d.d < 5.5 || d.d > 70 || k > 0.62 || busy(X, Z, 1) || inside(X, Z) || inside(X + 3, Z) || inside(X - 3, Z) || inside(X, Z + 3) || inside(X, Z - 3)) continue;
+      if (d.d < 5.5 || d.d > 78 || (k > 0.62 && th.tents < 0.7) || (this.coast.length > 0 && this.shore(X, Z) < 9) || busy(X, Z, 1) || inside(X, Z) || inside(X + 3, Z) || inside(X - 3, Z) || inside(X, Z + 3) || inside(X, Z - 3)) continue;
       const cell = Math.sin(Math.floor(X / 34) * 12.9 + Math.floor(Z / 34) * 78.2) * 0.5 + 0.5, h = Math.atan2(d.dx, d.dz);
-      if (cell < 0.42) { I.put('tent', X, 0, Z, h + (r() < 0.5 ? 0 : 1.57), 0.95 + r() * 0.25, pick(r, [0xffffff, 0xf2ead8, 0xbfd3dc, 0xffffff, 0xe6d9bd])); if (r() < 0.3) I.put('barrel', X + 2.4, 0, Z + 1, 0, 1, 0x2f6fa3); if (r() < 0.25) this.stander(r, X + 2.6, Z - 1.4, r() * 6); }
-      else if (k < 0.2) { I.put('palmTrunk', X, 0, Z, r() * 6, 0.8 + r() * 0.4); I.put('palmLeaf', X, 0, Z, r() * 6, 0.8 + r() * 0.4); }
-      else if (k < 0.42) { const s = 0.7 + r() * 0.5; I.put('treeTrunk', X, 0, Z, 0, s); I.put('treeLeaf', X, 0, Z, 0, s); }
+      const farm = th.fields && Math.sin(Math.floor(X / 40) * 7.7 + Math.floor(Z / 40) * 31.3) * 0.5 + 0.5 < th.fields;
+      if (farm && cell >= th.tents) { if (d.d > 7) I.put('field', x + 4.5, 0.03, z + 4.5, 0); if (k < 0.06) { I.put('treeTrunk', X, 0, Z, 0, 0.8); I.put('treeLeaf', X, 0, Z, 0, 0.8); } }
+      else if (cell < th.tents) { I.put('tent', X, 0, Z, h + (r() < 0.5 ? 0 : 1.57), 0.95 + r() * 0.25, pick(r, [0xffffff, 0xf2ead8, 0xbfd3dc, 0xffffff, 0xe6d9bd])); if (r() < 0.3) I.put('barrel', X + 2.4, 0, Z + 1, 0, 1, 0x2f6fa3); if (r() < 0.25) this.stander(r, X + 2.6, Z - 1.4, r() * 6); }
+      else if (k < th.palms) { const v = 0.8 + r() * 0.4; I.put('palmTrunk', X, 0, Z, r() * 6, v); I.put('palmLeaf', X, 0, Z, r() * 6, v); }
+      else if (k < Math.max(0.42, th.palms + 0.05)) { const s = 0.7 + r() * 0.5; I.put('treeTrunk', X, 0, Z, 0, s); I.put('treeLeaf', X, 0, Z, 0, s); }
       else if (k < 0.5) I.put('rubble', X, -0.1, Z, r() * 6, 0.4 + r() * 0.5);
     }
     if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x3a342d, transparent: true, opacity: 0.7 })); l.frustumCulled = false; this.group.add(l); }
@@ -148,13 +151,24 @@ export class World {
       I.put('rubble', n[0] - d[0] * (e.hw + 6), -0.1, n[1] - d[1] * (e.hw + 6), h, 1.5);
     });
 
+    // شارع مغلق: ركام وحواجز ولوحة، والأسهم تدلّ على البديل
+    for (const b of this.roads.barriers) {
+      const at = (u: number, v: number): P => [b.x + b.dx * u + b.dz * v, b.z + b.dz * u - b.dx * v], h = Math.atan2(b.dz, -b.dx);
+      for (let v = -b.hw - 0.6; v <= b.hw + 0.7; v += 2.05) { const q = at(0, v); I.put('block', q[0], 0, q[1], h + Math.PI / 2 + (r() - 0.5) * 0.2); }
+    }
+    for (const e of this.roads.edges) if (e.closed) { const p = new Path(e.pts), mid = p.length / 2, long = e.len > 46; for (const s of long ? [mid - 3.5, mid + 3.5] : [mid]) { const q = p.at(clamp(s, 4, p.length - 4)); I.put('rubble', q.x, -0.1, q.z, r() * 6, Math.min(long ? 1.3 : 0.75, e.hw / 4)); } }
+    for (const b of this.roads.barriers) for (const f of [1, -1]) { // لوحة مقروءة من كل جهة، قدّام الحاجز
+      const s = this.board(3.6, 1, [{ text: 'الطريق مسكّر، لفّ من هون', size: 118, color: '#12262a' }], '#ffd76a', '#12262a'), x = b.x + b.dx * 1.15 * f, z = b.z + b.dz * 1.15 * f; s.position.set(x, 2.35, z); s.rotation.y = Math.atan2(b.dx * f, b.dz * f); (s.material as THREE.MeshStandardMaterial).side = THREE.FrontSide; this.group.add(s);
+      for (const v of [-1.5, 1.5]) { const px = x + b.dz * v - b.dx * 0.06 * f, pz = z - b.dx * v - b.dz * 0.06 * f; I.put('lampPost', px, 0, pz); if (f > 0) I.put('barrel', b.x + b.dz * v * 1.9, 0, b.z - b.dx * v * 1.9, 0, 1.1, 0xb8264f); }
+    }
+
     // ---- الناس
     const vest = label([{ text: BRAND.org, size: 92 }, { text: BRAND.orgEn, size: 40 }], 384, 170, BRAND.colorCss, FONT);
     const box = itemGeometry('basket');
     this.crowd = new Crowd(BRAND.color, vest, box, tier.people, tier.shadow > 0);
     this.crowd.people.push(...this.pending);
     this.group.add(this.crowd.group);
-    this.makeGarden(lm, level.landmark.radius, r);
+    if (level.landmark.type === 'garden') this.makeGarden(lm, level.landmark.radius, r); else this.makeLandmark(level.landmark.type, lm, level.landmark.radius, r);
 
     // ---- المخزن (موقع خيالي)
     this.depot = this.makeDepot(depotPose, dc, r);
@@ -180,7 +194,7 @@ export class World {
       const pm = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: wet ? 0.08 : 1, envMapIntensity: wet ? 2.4 : 1, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -60 }));
       pm.receiveShadow = true; pm.renderOrder = -5; pm.frustumCulled = false; this.group.add(pm);
     };
-    strew(level.potholes, false, pothole()); if (level.puddles) strew(level.puddles, true, puddle());
+    this.strewMud(level.mud, r, near); strew(level.potholes, false, pothole()); if (level.puddles) strew(level.puddles, true, puddle());
 
     // ---- مارّة على الأرصفة، وعابرون ينتظرون قبل قطع الشارع
     for (let i = 0; i < tier.walkers; i++) {
@@ -200,6 +214,37 @@ export class World {
 
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 0.6 })); this.ball.castShadow = true; this.group.add(this.ball);
     this.zone = makeZone(); this.group.add(this.zone);
+    if (this.night) { this.lamp = new THREE.PointLight(0xffd59a, 90, 26, 1.7); const d = this.depot.pose; this.lamp.position.set(d.x + d.rx * (d.hw + 3), 4.6, d.z + d.rz * (d.hw + 3)); this.group.add(this.lamp); }
+  }
+  /** بُعد النقطة عن خط الساحل، موجب على اليابسة. */
+  shore(x: number, z: number): number {
+    if (!this.coast.length) return Infinity; let best = Infinity, side = 1;
+    for (let i = 1; i < this.coast.length; i++) { const a = this.coast[i - 1]!, b = this.coast[i]!, dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; side = dx * (z - a[1]) - dz * (x - a[0]) >= 0 ? 1 : -1; } }
+    return best * side;
+  }
+  /** طراوة الأرض تحت المركبة: 0 إسفلت سليم … 1 رمل عميق. */
+  soft(x: number, z: number): number {
+    const n = this.roads.nearest(x, z), edge = clamp((n?.d ?? 1) + 1, 0, 1) * 0.6, S = BALANCE.surface[n ? this.roads.edges[n.edge]!.surf : 0]! * (this.rain ? 1.3 : 1);
+    return Math.max(edge, S, this.inMud(x, z) ? BALANCE.mud : 0);
+  }
+  inMud(x: number, z: number) { return this.muds.some((m) => Math.hypot(m.x - x, m.z - z) < m.r * 0.85); }
+  private strewMud(n: number, r: () => number, near: (s: number) => boolean) {
+    if (!n) return; const pos: number[] = [], uv: number[] = [], gap = (this.trip - 60) / n;
+    for (let i = 0; i < n; i++) {
+      const s = 50 + (i + 0.2 + r() * 0.6) * gap; if (near(s) || s > this.trip - 8) continue;
+      const q = this.pose(s), R = 1.7 + r() * 1.1, o = (r() < 0.62 ? 1 : -1) * q.hw * (0.25 + r() * 0.3), x = q.x + q.rx * o, z = q.z + q.rz * o; this.muds.push({ x, z, r: R });
+      const w = R * 1.12, l = R * 1.5, v = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([a, b]) => [x + q.rx * a! + q.dx * b!, z + q.rz * a! + q.dz * b!]); for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(v[k]![0]!, 0.035, v[k]![1]!); uv.push(k === 1 || k === 2 ? 1 : 0, k > 1 ? 1 : 0); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: mud(), side: THREE.DoubleSide, transparent: true, depthWrite: false, roughness: 0.8, envMapIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -55 })); m.receiveShadow = true; m.renderOrder = -5.5; m.frustumCulled = false; this.group.add(m);
+  }
+  private makeLandmark(type: Exclude<LandmarkType, 'garden'>, c: P, R: number, r: () => number) {
+    const n = this.roads.nearest(c[0], c[1], true)!, h = Math.atan2(n.x - c[0], n.z - c[1]), cs = Math.cos(h), sn = Math.sin(h), at = (x: number, z: number): P => [c[0] + x * cs + z * sn, c[1] - x * sn + z * cs];
+    const L = buildLandmark(type, R, (name, x, z, a = 0, s = 1, col, y = 0) => { const q = at(x, z); if (this.roads.nearest(q[0], q[1], true)!.d > 2.4) this.props.put(name, q[0], y, q[1], a + h, s, col); }, this.night);
+    L.group.position.set(c[0], 0, c[1]); L.group.rotation.y = h; this.group.add(L.group); this.sway = L.sway;
+    // الأولاد يلعبون خلف المعلم، بعيدًا عن الطريق
+    const k = at(-R * 0.45, -R * 0.25); if (this.shore(k[0], k[1]) > 8) for (let i = 0; i < 4; i++) this.kids.push({ p: this.crowd.add(r, i % 2 ? 'girl' : 'boy', k[0], k[1]), a: r() * 6.28, r: 1.6 + r() * 2, c: k });
+    for (let i = 0; i < 6; i++) { const q = at((r() - 0.5) * R * 1.5, R * (0.55 + r() * 0.3)); if (!L.solid.some((o) => { const c = at(o[0], o[1]); return Math.hypot(c[0] - q[0], c[1] - q[1]) < o[2] + 0.7; }) && this.roads.nearest(q[0], q[1], true)!.d > 2.4) this.crowd.add(r, pick(r, ['woman', 'elder', 'man', 'elderW'] as const), q[0], q[1], h + (r() - 0.5) * 4); }
   }
   private pending: Person[] = [];
   private stander(r: () => number, x: number, z: number, h: number) {
@@ -285,10 +330,11 @@ export class World {
   }
   setZone(site: Site | null) {
     this.zone.visible = !!site;
-    if (site) { this.zone.position.set(site.pose.x, 0, site.pose.z); this.zone.rotation.y = site.pose.h; }
+    if (site) { this.zone.position.set(site.pose.x, 0, site.pose.z); this.zone.rotation.y = site.pose.h; this.lamp?.position.set(site.center[0], 4.4, site.center[1]); }
   }
-  update(dt: number, x: number, z: number, avoid: (p: Person) => void) {
-    this.t += dt;
+  update(dt: number, x: number, z: number, avoid: (p: Person) => void, view: Parameters<Crowd['update']>[4] = null) {
+    this.t += dt; for (const m of [this.rain, this.sea]) if (m) (m.material as THREE.ShaderMaterial).uniforms.t!.value = this.t;
+    for (const w of this.sway) w.o.position.y = w.y + Math.sin(this.t * 0.9 + w.k) * (w.y > 6 ? 0.5 : 0.05);
     for (const w of this.walkers) {
       w.s += w.v * dt; if (w.s > w.path.length - 8) w.s = 8;
       const q = w.path.at(w.s), n = this.roads.nearest(q.x, q.z)!, o = n.hw + 1.75;
@@ -301,7 +347,7 @@ export class World {
     for (const p of this.crowd.people) if (p.y < 0.2) avoid(p);
     this.sun.target.position.set(x, 0, z); this.sun.position.copy(this.sun.userData.dir as THREE.Vector3).multiplyScalar(110).add(this.sun.target.position);
     if (this.zone.visible) { const k = 0.5 + 0.5 * Math.sin(this.t * 3); (this.zone.children[1] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.2 + k * 0.16; }
-    this.crowd.update(dt, x, z, 85);
+    this.crowd.update(dt, x, z, 85, view);
   }
 }
 
@@ -319,18 +365,19 @@ function makeZone() {
   g.visible = false; return g;
 }
 
-export function makeSky(sun: THREE.Vector3, top: number, low: number, fog: number) {
+export function makeSky(sun: THREE.Vector3, top: number, low: number, fog: number, cover = 0, night = false) {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sun: { value: sun }, top: { value: new THREE.Color(top) }, low: { value: new THREE.Color(low) }, haze: { value: new THREE.Color(fog) } },
+    uniforms: { sun: { value: sun }, top: { value: new THREE.Color(top) }, low: { value: new THREE.Color(low) }, haze: { value: new THREE.Color(fog) }, cover: { value: cover }, night: { value: night ? 1 : 0 } },
     vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-    fragmentShader: `varying vec3 d; uniform vec3 sun,top,low,haze;
+    fragmentShader: `varying vec3 d; uniform vec3 sun,top,low,haze; uniform float cover,night;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.1;a*=.5;}return s;}
 void main(){ vec3 v=normalize(d); float y=max(v.y,0.); vec3 c=mix(low,top,smoothstep(.02,.55,y)); c=mix(haze,c,smoothstep(-.01,.13,v.y));
- vec2 u=v.xz/(y+.16); float k=smoothstep(.5,.82,fb(u*.8+3.)); float lit=.5+.5*fb(u*.8+3.-sun.xz*.25); c=mix(c,mix(vec3(.86,.83,.8),vec3(1.05,1.,.93),lit),k*.75*smoothstep(.05,.3,y));
- float s=max(dot(v,sun),0.); c+=vec3(1.,.82,.55)*(pow(s,900.)*4.+pow(s,24.)*.28+pow(s,5.)*.1);
+ vec2 u=v.xz/(y+.16); float k=smoothstep(.5,.82,fb(u*.8+3.)); float lit=.5+.5*fb(u*.8+3.-sun.xz*.25); k=mix(k,smoothstep(.15,.75,fb(u*.55)),cover); vec3 cl=mix(mix(vec3(.86,.83,.8),vec3(1.05,1.,.93),lit),mix(vec3(.36,.41,.46),vec3(.72,.76,.79),fb(u*1.3+1.)),cover); cl=mix(cl,vec3(.10,.14,.24)*(.7+lit*.6),night); c=mix(c,cl,k*mix(.75,.9,cover)*smoothstep(.05,.3,y));
+ vec2 sg=v.xz/(abs(v.y)+.35)*70.; vec2 si=floor(sg); float st=step(.985,h(si))*smoothstep(.32,.0,length(fract(sg)-.5-(vec2(h(si+3.),h(si+9.))-.5)*.5)); c+=night*st*(1.-k)*smoothstep(.06,.3,v.y)*vec3(.95,.97,1.)*(.5+h(si+5.));
+ float s=max(dot(v,sun),0.); c+=mix(vec3(1.,.82,.55)*(pow(s,900.)*4.+pow(s,24.)*.28+pow(s,5.)*.1)*(1.-cover),vec3(.85,.9,1.)*(smoothstep(.9993,.9996,s)*1.1+pow(s,60.)*.16),night);
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>

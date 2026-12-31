@@ -2,9 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AID, ITEMS, type AidType, type ItemKind } from '../../src/data/aid';
 import { DIALOGUE } from '../../src/data/dialogue.ar';
-import { MISSION_IDS, STOPS } from '../../src/data/strings.ar';
+import { LINE_IDS } from '../../src/data/lines';
+import { MISSION_IDS, MISSIONS, STOPS, type MissionId } from '../../src/data/strings.ar';
 import { care, crewPace, fits, TRAILERS, tuned, UPGRADES, VEHICLES, type TrailerId } from '../../src/data/vehicles';
-import { bestTrailer, buy, fairPar, nextMission, priceOf, trailerOptions, unlocked } from '../../src/gameplay/progress';
+import { bestTrailer, buy, fairPar, lineOpen, lineStars, nextMission, priceOf, trailerOptions, unlocked } from '../../src/gameplay/progress';
 import { above, autoArrange, BARE, canLift, chill, condition, crushed, damage, dropLayer, GRID, loadOf, makeItems, place, soak, spoiled, tankLoad } from '../../src/gameplay/cargo';
 import { families, wants } from '../../src/gameplay/distribution';
 import { score } from '../../src/gameplay/scoring';
@@ -42,7 +43,11 @@ describe('أثر كل معونة', () => {
 describe('التقدّم والكراج', () => {
   it('الشراء يخصم مرة واحدة ولا يسمح بالدين', () => { const s = fresh(); s.points = 200; expect(buy({ type: 'vehicle', id: 'reefer' }, s)).toBe(false); expect(s.points).toBe(200); expect(buy({ type: 'vehicle', id: 'tuktuk' }, s)).toBe(true); expect(s).toMatchObject({ points: 20, pick: { vehicle: 'tuktuk' } }); expect(priceOf({ type: 'vehicle', id: 'tuktuk' }, s)).toBeNull(); expect(buy({ type: 'vehicle', id: 'tuktuk' }, s)).toBe(false); expect(s.points).toBe(20); });
   it('الترقية ثلاث درجات وتقف', () => { const s = fresh(); s.points = 9999; for (let i = 0; i < 3; i++) expect(buy({ type: 'upgrade', id: 'brakes' }, s)).toBe(true); expect(buy({ type: 'upgrade', id: 'brakes' }, s)).toBe(false); expect(s.upgrades.brakes).toBe(3); expect(Object.keys(UPGRADES)).toHaveLength(5); });
-  it('المهمات تُفتح بالترتيب', () => { const s = fresh(); expect(MISSION_IDS.filter((m) => unlocked(m, s))).toEqual(['rimal-1']); expect(nextMission(s)).toBe('rimal-1'); s.stars['rimal-1'] = { stars: 1, best: 50 }; expect(unlocked('rimal-2', s)).toBe(true); expect(unlocked('rimal-3', s)).toBe(false); expect(unlocked('quick-hot', s)).toBe(true); expect(nextMission(s)).toBe('rimal-2'); });
+  it('المهمات تُفتح بالترتيب', () => { const s = fresh(); expect(MISSION_IDS.filter((m) => unlocked(m, s))).toEqual(['rimal-1']); expect(nextMission(s)).toBe('rimal-1'); s.stars['rimal-1'] = { stars: 1, best: 50 }; expect(unlocked('rimal-2', s)).toBe(true); expect(unlocked('rimal-3', s)).toBe(false); expect(unlocked('quick-gift', s)).toBe(true); expect(nextMission(s)).toBe('rimal-2'); });
+  it('الخط التالي يُفتح بأربع نجوم من تسع، والسريعة بعد أول توصيلة بخطها', () => {
+    const s = fresh(); s.stars['rimal-1'] = { stars: 1, best: 55 }; s.stars['rimal-2'] = { stars: 2, best: 75 }; expect(unlocked('rimal-3', s)).toBe(true); expect(lineOpen('shati', s)).toBe(false); expect(unlocked('shati-1', s)).toBe(false);
+    s.stars['rimal-1'].stars = 2; expect(lineStars('rimal', s)).toBe(4); expect(unlocked('shati-1', s)).toBe(true); expect(unlocked('shati-2', s)).toBe(false); expect(unlocked('quick-gift', s)).toBe(true); expect(unlocked('quick-bread', s)).toBe(false); expect(lineOpen('mawasi', s)).toBe(false);
+  });
   it('المقطورة المعارة متاحة دائمًا دون امتلاكها', () => { const s = fresh(); expect(trailerOptions('water', 'tank', s)).toEqual(['tank']); expect(bestTrailer('hot', 'insulated', s)).toBe('insulated'); expect(trailerOptions('dry', 'open', s)).toEqual(['open']); });
   it('المركبة الأبطأ تأخذ وقتًا أوسع', () => { expect(fairPar(100, VEHICLES.pickup)).toBe(100); expect(fairPar(100, VEHICLES.donkey)).toBeGreaterThan(200); });
   it('تصدير الحفظ واستيراده يرجع نفس الحفظ، والملف الغريب مرفوض', () => { const s = fresh(); s.points = 77; buy({ type: 'upgrade', id: 'crew' }, s); s.stars['rimal-1'] = { stars: 3, best: 93 }; s.settings.driver = 'woman'; expect(importSave(exportSave(s))).toEqual(s); for (const t of ['', '{}', '{"points":5}', '[]', '{"app":"other","version":3}', '{"app":"be-human-aid-game","version":9}']) expect(importSave(t)).toBeNull(); });
@@ -66,11 +71,18 @@ describe('بيانات المراحل', () => {
       from = s.at;
     }
   });
-  for (const f of readdirSync(dir)) it(`${f}: لا التفاف عند المحطات، والخط يمتد بعد آخر محطة`, () => {
-    const L = JSON.parse(readFileSync(dir + f, 'utf8')); const roads = new Roads(JSON.parse(readFileSync(`src/data/maps/${L.map}.json`, 'utf8')) as MapData);
-    const legs: P[] = []; let from: P = L.depot; for (const s of L.stops) { const u = legs[legs.length - 2], v = legs[legs.length - 1]; legs.push(...roads.route(from, s.at, u && v ? [v[0] - u[0], v[1] - u[1]] : undefined).slice(legs.length ? 1 : 0)); from = s.at; }
-    const n = legs.length, a = legs[n - 2]!, b = legs[n - 1]!, tail = roads.runout(b, [b[0] - a[0], b[1] - a[1]], 120); expect(new Path(tail).length).toBeGreaterThan(60);
-    const all = new Path([...legs, ...tail.slice(1)]); for (let d = 6; d < all.length - 6; d += 3) { const p = all.at(d - 5), q = all.at(d + 5); expect(p.dx * q.dx + p.dz * q.dz).toBeGreaterThan(-0.2); }
+  for (const f of readdirSync(dir)) it(`${f}: لا التفاف عند المحطات، والخط يمتد بعد آخر محطة، ولا يمر بشارع مغلق`, () => {
+    const L = JSON.parse(readFileSync(dir + f, 'utf8')), roads = new Roads(JSON.parse(readFileSync(`src/data/maps/${L.map}.json`, 'utf8')) as MapData, L.closed), T = roads.trip(L.depot, L.stops.map((s: { at: P }) => s.at));
+    expect(T.stopS).toHaveLength(L.stops.length); expect(T.path.length - T.trip).toBeGreaterThan(55); expect(L.parTime).toBeGreaterThan(T.trip / 9);
+    for (let d = 6; d < T.path.length - 6; d += 3) { const p = T.path.at(d - 5), q = T.path.at(d + 5), m = T.path.at(d); expect(p.dx * q.dx + p.dz * q.dz).toBeGreaterThan(-0.2); if (d < T.trip) expect(roads.push(m.x, m.z)).toBeNull(); }
+    expect(roads.edges.filter((e) => e.closed).length > 0).toBe(L.closed.length > 0); for (const b of roads.barriers) { expect(T.path.project(b.x, b.z).d).toBeGreaterThan(3); expect(roads.push(b.x, b.z)).not.toBeNull(); }
+    expect(roads.nearest(L.landmark.at[0], L.landmark.at[1], true)!.d).toBeGreaterThan(2); // المعلم ليس وسط الشارع
+  });
+  it('عشرة خطوط بثلاث مراحل وست مهمات سريعة، ولكل خط معلم وإضاءة مختلفة بين مراحله', () => {
+    const all = MISSION_IDS.map((m) => JSON.parse(readFileSync(`${dir}${m}.json`, 'utf8'))); expect(readdirSync(dir)).toHaveLength(36); expect(all.filter((L) => L.quick)).toHaveLength(6); expect(new Set(MISSION_IDS.map((m) => MISSIONS[m].title)).size).toBe(36);
+    const marks = LINE_IDS.map((l) => { const own = all.filter((L) => L.line === l && !L.quick); expect(own).toHaveLength(3); expect(new Set(own.map((L) => L.timeOfDay)).size).toBe(3); return own[0].landmark.type; }); expect(new Set(marks).size).toBe(10);
+    for (const L of all) expect(MISSIONS[L.id as MissionId].line).toBe(L.line);
+    for (const k of ['rain', 'night', 'dawn', 'sunset', 'noon']) expect(all.some((L) => L.timeOfDay === k || L.weather === k)).toBe(true); expect(all.filter((L) => L.convoy).length).toBeGreaterThan(1); expect(new Set(all.map((L) => L.aid)).size).toBe(8);
   });
 });
 describe('الحوار', () => { it('80 جملة على الأقل، قصيرة ودون تكرار', () => { const all = Object.values(DIALOGUE).flat(); expect(all.length).toBeGreaterThanOrEqual(80); expect(new Set(all).size).toBe(all.length); for (const s of all) expect(s.length).toBeLessThan(75); }); });

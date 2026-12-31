@@ -1,0 +1,66 @@
+{
+  "id": "deir-2",
+  "line": "deir",
+  "map": "deir",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "dawn",
+  "aid": "bread",
+  "trailer": "open",
+  "cargo": {
+    "bread": 16
+  },
+  "families": 15,
+  "potholes": 18,
+  "traffic": 5,
+  "crossings": 4,
+  "seed": 809,
+  "parTime": 250,
+  "depot": [
+    -222.4,
+    -589.6
+  ],
+  "landmark": {
+    "type": "palms",
+    "at": [
+      -157,
+      -588
+    ],
+    "radius": 24
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -397.3,
+        -384.3
+      ],
+      "families": 5,
+      "nameKey": "stop.deir2.a",
+      "speaker": "bahri"
+    },
+    {
+      "at": [
+        -386.9,
+        -131.9
+      ],
+      "families": 5,
+      "nameKey": "stop.deir2.b",
+      "speaker": "dalia"
+    },
+    {
+      "at": [
+        -233.9,
+        -229.1
+      ],
+      "families": 5,
+      "nameKey": "stop.deir2.c",
+      "speaker": "warda"
+    }
+  ]
+}

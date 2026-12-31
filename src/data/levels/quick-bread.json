@@ -1,22 +1,48 @@
 {
   "id": "quick-bread",
-  "line": "rimal",
-  "map": "rimal",
-  "timeOfDay": "morning",
-  "aid": "bread",
-  "families": 5,
-  "parTime": 95,
-  "seed": 11,
+  "line": "nasr",
+  "map": "nasr",
+  "weather": "clear",
   "vehicle": "pickup",
-  "trailer": "open",
-  "cargo": {"bread": 16},
-  "depot": [-215, 492],
-  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
-  "stops": [{"at": [-244, 209], "families": 5, "nameKey": "stop.quick.bread", "speaker": "umSaeed"}],
-  "potholes": 14,
-  "puddles": 0,
-  "traffic": 5,
-  "crossings": 2,
   "quick": true,
-  "festive": false
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "dawn",
+  "aid": "bread",
+  "trailer": "open",
+  "cargo": {
+    "bread": 16
+  },
+  "families": 5,
+  "potholes": 12,
+  "traffic": 6,
+  "crossings": 2,
+  "seed": 313,
+  "parTime": 95,
+  "depot": [
+    -206.6,
+    538
+  ],
+  "landmark": {
+    "type": "clock",
+    "at": [
+      -107,
+      475
+    ],
+    "radius": 13
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -10.7,
+        209.3
+      ],
+      "families": 5,
+      "nameKey": "stop.quick.bread.a",
+      "speaker": "zaki"
+    }
+  ]
 }

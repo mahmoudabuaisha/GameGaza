@@ -1,0 +1,57 @@
+{
+  "id": "nasr-1",
+  "line": "nasr",
+  "map": "nasr",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "dawn",
+  "aid": "bread",
+  "trailer": "open",
+  "cargo": {
+    "bread": 16
+  },
+  "families": 12,
+  "potholes": 16,
+  "traffic": 7,
+  "crossings": 4,
+  "seed": 301,
+  "parTime": 190,
+  "depot": [
+    -206.6,
+    538
+  ],
+  "landmark": {
+    "type": "clock",
+    "at": [
+      -107,
+      475
+    ],
+    "radius": 13
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        24.9,
+        305.5
+      ],
+      "families": 6,
+      "nameKey": "stop.nasr1.a",
+      "speaker": "zaki"
+    },
+    {
+      "at": [
+        93.5,
+        5.2
+      ],
+      "families": 6,
+      "nameKey": "stop.nasr1.b",
+      "speaker": "umSaeed"
+    }
+  ]
+}

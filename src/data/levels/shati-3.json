@@ -1,0 +1,57 @@
+{
+  "id": "shati-3",
+  "line": "shati",
+  "map": "shati",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "sunset",
+  "aid": "veg",
+  "trailer": "cage",
+  "cargo": {
+    "veg": 15
+  },
+  "families": 13,
+  "potholes": 30,
+  "traffic": 5,
+  "crossings": 6,
+  "seed": 211,
+  "parTime": 245,
+  "depot": [
+    -312.9,
+    22.3
+  ],
+  "landmark": {
+    "type": "boats",
+    "at": [
+      -305,
+      -28
+    ],
+    "radius": 17
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -555.9,
+        588.7
+      ],
+      "families": 6,
+      "nameKey": "stop.shati3.a",
+      "speaker": "bahri"
+    },
+    {
+      "at": [
+        -575.3,
+        880.4
+      ],
+      "families": 7,
+      "nameKey": "stop.shati3.b",
+      "speaker": "umSaeed"
+    }
+  ]
+}

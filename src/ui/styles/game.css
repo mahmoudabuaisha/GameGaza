@@ -131,3 +131,20 @@ fieldset.two{grid-template-columns:1fr 1fr}fieldset .row .slip{cursor:pointer}#i
  dialog{padding:14px 20px}dialog h2{font-size:1.6rem;margin-bottom:6px}.stack{grid-template-columns:1fr 1fr}
 }
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+
+/* خريطة القطاع: لوحة بحر وورق، والخط المختار مختوم */
+.strip{display:grid;grid-template-columns:minmax(0,1fr) 208px;gap:16px;align-items:start;margin-top:12px;direction:ltr}.strip>*{direction:rtl}
+.gmap{grid-column:2;position:sticky;top:0;width:100%;height:auto;background:#bfd9d8;border:3px solid var(--tarp)}
+.gmap .land{fill:#f0dfb8;stroke:#8d7a55;stroke-width:2.5;stroke-linejoin:round}.gmap .waves path{fill:none;stroke:#8fb9ba;stroke-width:3;stroke-linecap:round}.gmap .sea{font:400 19px var(--disp);fill:#33686b;text-anchor:middle}
+.pin{cursor:pointer}.pin path{stroke:#12262a;stroke-width:1.8;stroke-dasharray:3 3}.pin .dot{fill:#12262a}.pin .badge{fill:var(--tarp);stroke:#fff;stroke-width:3}.pin text{font:700 20px var(--body,"Readex Pro Variable"),sans-serif;fill:#fff;text-anchor:middle;direction:ltr}
+.pin.shut .badge{fill:#6b7a7a}.pin.on .badge{fill:#b8264f;r:23px}.pin.on .dot{fill:#b8264f}.pin.on path{stroke:#b8264f;stroke-dasharray:none;stroke-width:3}
+.lines{grid-column:1;grid-row:1;list-style:none;margin:0;padding:0;min-width:0}.lines>li{border-bottom:2px dashed #a9b8b2}.lines>li.on{border-bottom:3px solid var(--tarp)}
+.lrow{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:7px 2px;background:none;border:0;color:var(--ink);font:inherit;text-align:start;cursor:pointer}.lrow>span:not(.tally){flex:1;min-width:0}.lrow b{display:block;font-size:1.08rem;line-height:1.35}.lrow small{display:block;color:var(--ink2);font-size:.88rem;line-height:1.4}
+.lrow .no{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--tarp);color:#fff;font:700 1.05rem/1 "Readex Pro Variable",sans-serif}.on>.lrow .no{background:#b8264f}
+.lrow svg{width:20px;height:20px;flex:none}.tally{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:.9rem;color:var(--ink2)}.tally b{display:inline;color:var(--ink)}.tally svg{fill:#c98a1c;color:#c98a1c}
+.lines .mlist{margin:0 0 12px;padding-inline-start:12px;border-inline-start:4px solid #b8264f}.mrow em{font-style:normal;font-weight:700;color:#b8264f}
+.hz{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hz i{font-style:normal;font-weight:600;font-size:.86rem;line-height:1.4;padding:3px 10px;background:#ffd76a;color:#12262a}
+.fin{margin:10px 0;padding:10px 14px;background:var(--tarp);color:#fff;font:400 1.3rem/1.5 var(--disp)}.opened{display:flex;align-items:center;gap:8px;margin:8px 0;padding:7px 12px;background:#ffd76a;color:#12262a;font-weight:700}.opened svg{width:22px;height:22px;flex:none}
+@media (max-width:560px){.strip{grid-template-columns:1fr}.gmap{grid-column:1;position:static;width:min(62%,230px);margin:0 auto}.lines{grid-row:auto}}
+@media (max-height:480px){.strip{grid-template-columns:minmax(0,1fr) 170px}}
+.paper header>div{padding-inline-end:118px}.lrow:has(>svg:last-child) .no{background:#6b7a7a}.on>.lrow:has(>svg:last-child) .no{background:#b8264f}

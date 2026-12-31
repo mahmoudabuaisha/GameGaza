@@ -1,22 +1,48 @@
 {
   "id": "quick-water",
-  "line": "rimal",
-  "map": "rimal",
+  "line": "jabalia",
+  "map": "jabalia",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": true,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
   "timeOfDay": "noon",
   "aid": "water",
-  "families": 5,
-  "parTime": 105,
-  "seed": 53,
-  "vehicle": "pickup",
   "trailer": "tank",
-  "cargo": {"water": 10},
-  "depot": [-215, 492],
-  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
-  "stops": [{"at": [-483, 183], "families": 5, "nameKey": "stop.quick.water", "speaker": "umSaeed"}],
-  "potholes": 10,
-  "puddles": 0,
-  "traffic": 5,
+  "cargo": {
+    "water": 10
+  },
+  "families": 5,
+  "potholes": 14,
+  "traffic": 4,
   "crossings": 2,
-  "quick": true,
-  "festive": false
+  "seed": 523,
+  "parTime": 75,
+  "depot": [
+    793.3,
+    121.8
+  ],
+  "landmark": {
+    "type": "watertower",
+    "at": [
+      779,
+      78
+    ],
+    "radius": 12
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        815.6,
+        -95.8
+      ],
+      "families": 5,
+      "nameKey": "stop.quick.water.a",
+      "speaker": "umSaeed"
+    }
+  ]
 }

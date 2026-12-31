@@ -5,7 +5,7 @@ export class Sound {
   private sfx!: GainNode; private mus!: GainNode;
   private eng!: { o1: OscillatorNode; o2: OscillatorNode; lfo: OscillatorNode; f: BiquadFilterNode; g: GainNode };
   private road!: { f: BiquadFilterNode; g: GainNode }; private wind!: GainNode;
-  private hornG!: GainNode; private noise!: AudioBuffer;
+  private hornG!: GainNode; private amb!: { sea: GainNode; seaF: BiquadFilterNode; rain: GainNode; rainLo: GainNode; crowd: GainNode; crowdF: BiquadFilterNode; crickets: GainNode }; private noise!: AudioBuffer;
   private rpm = 0; private next = 0; private beat = 0; private timer = 0;
   sfxOn = true; musicOn = true; private ducked = false;
   start() {
@@ -22,8 +22,23 @@ export class Sound {
     this.eng = { o1, o2, lfo, f, g };
     const loop = (type: BiquadFilterType, fq: number, q: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = fq; fl.Q.value = q; const gn = c.createGain(); gn.gain.value = 0; s.connect(fl); fl.connect(gn); gn.connect(this.sfx); s.start(); return { f: fl, g: gn }; };
     this.road = loop('bandpass', 500, 0.6); this.wind = loop('lowpass', 260, 0.3).g; this.wind.gain.value = 0.05;
+    // أصوات المكان: بحر، ومطر، وهمهمة سوق، وصراصير ليل
+    const sea = loop('lowpass', 520, 0.4), rain = loop('highpass', 2600, 0.2), rainLo = loop('lowpass', 420, 0.3), crowd = loop('bandpass', 620, 2.2), ck = c.createGain(), ct = c.createGain(), cl = c.createOscillator(), co = c.createOscillator(), cg = c.createGain();
+    co.frequency.value = 4300; co.type = 'triangle'; cl.type = 'square'; cl.frequency.value = 13; cg.gain.value = 0.5; ct.gain.value = 0.5; cl.connect(cg); cg.connect(ct.gain); co.connect(ct); ct.connect(ck); ck.gain.value = 0; ck.connect(this.sfx); co.start(); cl.start();
+    this.amb = { sea: sea.g, seaF: sea.f, rain: rain.g, rainLo: rainLo.g, crowd: crowd.g, crowdF: crowd.f, crickets: ck };
     this.hornG = c.createGain(); this.hornG.gain.value = 0; for (const h of [392, 494]) { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = h; const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 1500; o.connect(hf); hf.connect(this.hornG); o.start(); } this.hornG.connect(this.sfx);
     this.next = c.currentTime + 0.2; this.apply(); this.timer = window.setInterval(() => this.schedule(), 90);
+  }
+  private hum = 'city'; private wet = false; private dark = false;
+  /** يضبط أجواء الخط؛ البقية تتبع بُعد اللاعب عن البحر. */
+  place(hum: string, wet: boolean, dark: boolean) { this.hum = hum; this.wet = wet; this.dark = dark; }
+  ambience(shore: number) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, k = (n: GainNode, v: number, s = 0.6) => n.gain.setTargetAtTime(v, t, s), near = Math.max(0, Math.min(1, 1.15 - shore / 420)), wave = 0.55 + 0.45 * Math.sin(t * 0.62) * Math.sin(t * 0.27 + 1);
+    k(this.amb.sea, near * near * 0.34 * wave, 0.5); this.amb.seaF.frequency.setTargetAtTime(340 + wave * 420, t, 0.5); k(this.amb.rain, this.wet ? 0.05 : 0); k(this.amb.rainLo, this.wet ? 0.12 : 0);
+    const busy = this.dark ? 0.3 : 1; k(this.amb.crowd, (this.hum === 'market' ? 0.12 : this.hum === 'city' ? 0.035 : 0.012) * busy * (0.6 + 0.4 * Math.sin(t * 2.3) * Math.sin(t * 3.7)), 0.15); this.amb.crowdF.frequency.setTargetAtTime(560 + 210 * Math.sin(t * 5.1) * Math.sin(t * 1.9), t, 0.08);
+    k(this.amb.crickets, this.dark && !this.wet ? 0.012 * (Math.sin(t * 1.7) > -0.2 ? 1 : 0) : 0, 0.05);
+    if (this.hum === 'farm' && !this.dark && Math.random() < 0.05) { const f = 2300 + Math.random() * 1500; for (let i = 0; i < 3; i++) this.tone(f, 0.08, 0.03, 'sine', t + i * 0.12, f * 1.25); }
+    if (this.hum === 'sea' && near > 0.4 && !this.dark && Math.random() < 0.012) this.tone(1500, 0.34, 0.03, 'sawtooth', t, 950);
   }
   stop() { if (this.timer) clearInterval(this.timer); void this.ctx?.close(); this.ctx = null; }
   suspend(v: boolean) { this.ducked = v; this.apply(); }

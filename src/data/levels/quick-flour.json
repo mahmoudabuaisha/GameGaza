@@ -1,22 +1,48 @@
 {
   "id": "quick-flour",
-  "line": "rimal",
-  "map": "rimal",
+  "line": "shujaiya",
+  "map": "shujaiya",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": true,
+  "festive": false,
+  "mud": 0,
+  "puddles": 12,
+  "convoy": false,
   "timeOfDay": "noon",
   "aid": "flour",
-  "families": 5,
-  "parTime": 135,
-  "seed": 23,
-  "vehicle": "pickup",
   "trailer": "tarp",
-  "cargo": {"flour": 8},
-  "depot": [-215, 492],
-  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
-  "stops": [{"at": [-111, 191], "families": 5, "nameKey": "stop.quick.flour", "speaker": "abuNabil"}],
+  "cargo": {
+    "flour": 8
+  },
+  "families": 5,
   "potholes": 10,
-  "puddles": 12,
-  "traffic": 4,
+  "traffic": 3,
   "crossings": 2,
-  "quick": true,
-  "festive": false
+  "seed": 421,
+  "parTime": 80,
+  "depot": [
+    -840.2,
+    572.7
+  ],
+  "landmark": {
+    "type": "minaret",
+    "at": [
+      -940,
+      547
+    ],
+    "radius": 13
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -895.4,
+        298.7
+      ],
+      "families": 5,
+      "nameKey": "stop.quick.flour.a",
+      "speaker": "abuNabil"
+    }
+  ]
 }

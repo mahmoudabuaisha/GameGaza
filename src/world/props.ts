@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { Kit, loft, turned } from './build';
 import { rng } from '../core/math';
+import { crops, glow } from './textures';
 
 interface Entry { id: number; x: number; z: number; range: number; on: boolean; near: number; far: number; low: boolean }
 /** المسافة التي يتحوّل بعدها المجسّم إلى نسخته الخفيفة. */
-const LOD = 48;
+const LOD = 26;
 /** نسخة خفيفة للبعيد: تُدمج الرؤوس المتقاربة في خلايا، وتُحذف المثلثات التي انطوت. */
 export function coarse(g: THREE.BufferGeometry, cell: number) {
   const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position!, n = P.count, cells = new Map<string, [number, number, number, number]>(), keys: string[] = [];
@@ -123,7 +124,7 @@ export function defineProps(I: Instancer) {
   const veg = [0xc23a28, 0xe08a2c, 0x5d8a3a, 0xe3c545, 0x6e3a63, 0x3f7a3f];
   for (let i = 0; i < 6; i++) { const cx = (i % 3) * 0.64 - 0.64, cz = Math.floor(i / 3) * 0.5 - 0.25; st.box(0.58, 0.14, 0.44, 0xb08a5a, { p: [cx, 0.88 - cz * 0.16, cz], r: [0.16, 0, 0] }); for (let j = 0; j < 9; j++) st.ball(0.075, veg[i]!, { p: [cx + (j % 3) * 0.17 - 0.17, 0.98 - cz * 0.16, cz + Math.floor(j / 3) * 0.13 - 0.13] }, 6, 5); }
   st.cyl(0.03, 0.03, 2.4, 0x8a8a84, { p: [0, 1.2, -0.4] }, 6);
-  I.define('stall', st.build(), m, 130, 0.22);
+  I.define('stall', st.build(), m, 130, 0.3);
   const um: number[] = [], un: number[] = [], uu: number[] = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283, b = ((i + 1) / 8) * 6.283, R = 1.45, A = [0, 2.65, -0.4], B = [Math.cos(b) * R, 2.15, Math.sin(b) * R - 0.4], C = [Math.cos(a) * R, 2.15, Math.sin(a) * R - 0.4], q = (a + b) / 2, D = [C[0]!, 1.98, C[2]!], F = [B[0]!, 1.98, B[2]!]; um.push(...A, ...B, ...C, ...C, ...B, ...F, ...C, ...F, ...D); for (let j = 0; j < 3; j++) un.push(Math.cos(q) * 0.33, 0.94, Math.sin(q) * 0.33); for (let j = 0; j < 6; j++) un.push(Math.cos(q), 0.2, Math.sin(q)); uu.push(...new Array<number>(18).fill(0)); }
   I.define('umbrella', plain(raw(um, un, uu)), cloth, 130);
@@ -139,5 +140,11 @@ export function defineProps(I: Instancer) {
   // خيمة قماش
   const tn = new Kit(); tn.add(loft([{ z: -2, w: 1.7, wt: 0.12, y0: 0, y1: 2.1, r: 0.05 }, { z: 2, w: 1.7, wt: 0.12, y0: 0, y1: 2.1, r: 0.05 }], true), 0xe6e0d0).box(0.9, 1.5, 0.03, 0x4a4238, { p: [0, 0.75, 2.01] });
   I.define('tent', tn.build(), m);
+  // إنارة شمسية: عمود ولوح، ومصباح وبقعة ضوء على الأرض
+  I.define('lamp', new Kit().cyl(0.045, 0.06, 5, 0x9aa09c, { p: [0, 2.5, 0] }, 7).box(1.5, 0.05, 0.05, 0x9aa09c, { p: [0.72, 4.85, 0] }).box(0.62, 0.04, 0.44, 0x1c2b46, { p: [0, 5.1, 0], r: [0.5, 0, 0] }).box(0.42, 0.07, 0.18, 0xd8dad4, { p: [1.42, 4.82, 0] }).build(), m, 130);
+  I.define('lampPost', new Kit().cyl(0.04, 0.05, 2.9, 0x6c7272, { p: [0, 1.45, 0] }, 6).build(), m, 110);
+  I.define('bulb', plain(new THREE.SphereGeometry(0.13, 8, 6)), new THREE.MeshBasicMaterial({ color: 0xfff0c8, fog: false }), 170);
+  { const g = new THREE.PlaneGeometry(15, 15); g.rotateX(-Math.PI / 2); I.define('pool', g, new THREE.MeshBasicMaterial({ map: glow(), color: 0xffb866, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -70 }), 120); }
+  { const g = new THREE.PlaneGeometry(9.1, 9.1); g.rotateX(-Math.PI / 2); I.define('field', g, new THREE.MeshStandardMaterial({ map: crops(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }), 150); }
   return { m };
 }

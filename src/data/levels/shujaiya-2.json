@@ -1,0 +1,65 @@
+{
+  "id": "shujaiya-2",
+  "line": "shujaiya",
+  "map": "shujaiya",
+  "weather": "clear",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 0,
+  "puddles": 0,
+  "convoy": false,
+  "timeOfDay": "morning",
+  "aid": "dry",
+  "trailer": "open",
+  "cargo": {
+    "basket": 7,
+    "rice": 4,
+    "oil": 3,
+    "cans": 3
+  },
+  "families": 13,
+  "potholes": 30,
+  "traffic": 4,
+  "crossings": 4,
+  "seed": 409,
+  "parTime": 235,
+  "depot": [
+    -840.2,
+    572.7
+  ],
+  "landmark": {
+    "type": "minaret",
+    "at": [
+      -940,
+      547
+    ],
+    "radius": 13
+  },
+  "closed": [
+    [
+      -877,
+      530
+    ]
+  ],
+  "stops": [
+    {
+      "at": [
+        -769.7,
+        305.7
+      ],
+      "families": 6,
+      "nameKey": "stop.shujaiya2.a",
+      "speaker": "abuNabil"
+    },
+    {
+      "at": [
+        -575.7,
+        -134.9
+      ],
+      "families": 7,
+      "nameKey": "stop.shujaiya2.b",
+      "speaker": "warda"
+    }
+  ]
+}

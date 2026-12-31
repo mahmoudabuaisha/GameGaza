@@ -1,0 +1,57 @@
+{
+  "id": "zawaida-2",
+  "line": "zawaida",
+  "map": "zawaida",
+  "weather": "rain",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 13,
+  "puddles": 8,
+  "convoy": false,
+  "timeOfDay": "overcast",
+  "aid": "veg",
+  "trailer": "cage",
+  "cargo": {
+    "veg": 15
+  },
+  "families": 13,
+  "potholes": 14,
+  "traffic": 3,
+  "crossings": 2,
+  "seed": 709,
+  "parTime": 230,
+  "depot": [
+    61.2,
+    277.1
+  ],
+  "landmark": {
+    "type": "greenhouses",
+    "at": [
+      8,
+      263
+    ],
+    "radius": 21
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        -91.4,
+        257.1
+      ],
+      "families": 6,
+      "nameKey": "stop.zawaida2.a",
+      "speaker": "dalia"
+    },
+    {
+      "at": [
+        -611.4,
+        299.1
+      ],
+      "families": 7,
+      "nameKey": "stop.zawaida2.b",
+      "speaker": "umSaeed"
+    }
+  ]
+}

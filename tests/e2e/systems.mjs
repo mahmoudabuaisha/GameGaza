@@ -37,9 +37,9 @@ async function garage(w, h) {
   s = await saved(); assert.equal(s.points, 20); assert.equal(s.pick.trailer, 'tarp'); assert.equal((await game()).v, 'tuktuk'); await done(); return `garage ${w}x${h}`;
 }
 async function missions(w, h, ids) {
-  const { p, done, saved } = await page(w, h, { stars: { 'rimal-1': one, 'rimal-2': one } }); const log = [];
+  const { p, done, saved } = await page(w, h, { stars: Object.fromEntries(['rimal', 'shati', 'nasr', 'shujaiya', 'jabalia', 'nuseirat', 'zawaida'].flatMap((l) => [1, 2].map((i) => [`${l}-${i}`, { stars: 2, best: 10 }]))) }); const log = [];
   for (const id of ids) {
-    await p.evaluate(() => window.__aid.game.toMenu()); await p.click('[data-s=menu] [data-a=book]'); await fits(p, 'book'); await p.click(`[data-a=mission][data-k=${id}]`); await p.waitForSelector('[data-s=paper].on'); await fits(p, id);
+    await p.evaluate(() => window.__aid.game.toMenu()); await p.click('[data-s=menu] [data-a=book]'); await fits(p, 'book'); const line = Object.entries({ nasr: 'bread', shujaiya: 'flour', jabalia: 'water', nuseirat: 'hot', zawaida: 'veg' }).find(([, q]) => id === `quick-${q}`)?.[0] ?? 'rimal'; if (!(await p.isVisible(`[data-a=mission][data-k=${id}]`))) await p.click(`.lrow[data-k=${line}]`); await p.click(`[data-a=mission][data-k=${id}]`); await p.waitForSelector('[data-s=paper].on'); await fits(p, id);
     await p.click('[data-s=paper] .tape'); await p.waitForSelector('[data-s=loading].on'); await fits(p, id + ' loading'); if (await p.isVisible('#auto')) await p.click('#auto'); await p.click('#go');
     const st = await p.evaluate(() => { const { game: g, run } = window.__aid; for (let n = 0; n < 20000 && !['extra', 'report'].includes(g.state); n++) { if (g.state === 'drive' && run(400) !== 'serve') return 'stuck'; g.step(); if (g.family) document.querySelector(`.p-${g.family.want}`).click(); } return g.state; });
     assert.notEqual(st, 'stuck', id); if (st === 'extra') { await p.waitForSelector('[data-s=extra].on'); await fits(p, id + ' extra'); await p.click('[data-a=extra]'); assert.equal(await p.evaluate(() => window.__aid.run(400)), 'report', `${id}: الرحلة التكميلية`); }

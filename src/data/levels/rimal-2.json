@@ -9,14 +9,52 @@
   "seed": 83,
   "vehicle": "pickup",
   "trailer": "open",
-  "cargo": {"basket": 8, "rice": 4, "oil": 4, "cans": 4},
-  "depot": [-215, 492],
-  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
-  "stops": [{"at": [-244, 209], "families": 7, "nameKey": "stop.rimal2.a", "speaker": "umSaeed"}, {"at": [-5, 86], "families": 7, "nameKey": "stop.rimal2.b", "speaker": "abuNabil"}],
+  "cargo": {
+    "basket": 8,
+    "rice": 4,
+    "oil": 4,
+    "cans": 4
+  },
+  "depot": [
+    -215,
+    492
+  ],
+  "landmark": {
+    "type": "garden",
+    "at": [
+      -452,
+      300
+    ],
+    "radius": 34
+  },
+  "stops": [
+    {
+      "at": [
+        -244,
+        209
+      ],
+      "families": 7,
+      "nameKey": "stop.rimal2.a",
+      "speaker": "umSaeed"
+    },
+    {
+      "at": [
+        -5,
+        86
+      ],
+      "families": 7,
+      "nameKey": "stop.rimal2.b",
+      "speaker": "abuNabil"
+    }
+  ],
   "potholes": 24,
   "puddles": 2,
   "traffic": 7,
   "crossings": 4,
   "quick": false,
-  "festive": false
+  "festive": false,
+  "weather": "clear",
+  "mud": 0,
+  "convoy": false,
+  "closed": []
 }

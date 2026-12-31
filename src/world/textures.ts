@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { pick, rng, type Rng } from '../core/math';
 
-const canvas = (w: number, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const canvas = (w: number, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; };
 function tex(c: HTMLCanvasElement, repeat: boolean, srgb = true) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
@@ -188,4 +188,52 @@ export function drift() {
   }
   g.putImageData(d, 0, 0);
   const t = tex(c, true); t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+
+/** طريق ترابي: أخدودان من أثر العجلات، وحصى، وحواف تذوب في الرمل. */
+export function track(S: number) {
+  const c = canvas(S / 2, S), g = c.getContext('2d')!, r = rng(51), W = S / 2;
+  g.fillStyle = '#b1946d'; g.fillRect(0, 0, W, S); blotches(g, r, 60, ['#9c8260', '#c6ab82', '#a48a66', '#8d7657'], S / 40, S / 9, 0.5);
+  for (const x of [0.27, 0.4, 0.6, 0.73]) { const q = g.createLinearGradient((x - 0.055) * W, 0, (x + 0.055) * W, 0); q.addColorStop(0, 'rgba(110,88,62,0)'); q.addColorStop(0.5, 'rgba(110,88,62,.62)'); q.addColorStop(1, 'rgba(110,88,62,0)'); g.fillStyle = q; g.fillRect((x - 0.055) * W, 0, W * 0.11, S); }
+  for (let i = 0; i < 900; i++) { g.fillStyle = pick(r, ['#82704f', '#d5c19a', '#9d9079', '#6e5d45']); g.globalAlpha = 0.6; const s = (0.6 + r() * 2.4) * (S / 1024); g.fillRect(r() * W, r() * S, s, s); } g.globalAlpha = 1; grain(g, r, 18);
+  const d = g.getImageData(0, 0, W, S), ph = r() * 6; for (let y = 0; y < S; y++) { const t = (y / S) * 6.2832, w = 0.1 + 0.03 * Math.sin(t * 3 + ph) + 0.025 * Math.sin(t * 7); for (let x = 0; x < W; x++) { const u = Math.min(x, W - 1 - x) / W; d.data[(y * W + x) * 4 + 3] = 255 * Math.min(1, Math.max(0, (u - w * 0.35 + (r() - 0.5) * 0.02) / w)); } } g.putImageData(d, 0, 0);
+  const t = tex(c, true); t.wrapS = THREE.ClampToEdgeWrapping; return t;
+}
+/** طين: أرض مبتلّة بلمعة وحواف متكسّرة. */
+export function mud() {
+  const c = canvas(256), g = c.getContext('2d')!, r = rng(61);
+  const blob = (q: number, f: string) => { g.fillStyle = f; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = (i / 40) * 6.283, k = q * (0.84 + 0.1 * Math.sin(a * 3 + 2) + 0.06 * Math.sin(a * 8) + 0.04 * Math.sin(a * 13)); g.lineTo(128 + Math.cos(a) * k, 128 + Math.sin(a) * k); } g.closePath(); g.fill(); };
+  g.filter = 'blur(6px)'; blob(120, 'rgba(96,72,46,.8)'); g.filter = 'blur(2px)'; blob(100, '#5f462c'); g.filter = 'none';
+  for (let i = 0; i < 26; i++) { const x = 60 + r() * 136, y = 60 + r() * 136; g.fillStyle = pick(r, ['rgba(60,42,24,.55)', 'rgba(140,108,72,.45)', 'rgba(168,150,124,.35)']); g.beginPath(); g.ellipse(x, y, 5 + r() * 22, 2 + r() * 7, 0.3 + r() * 0.3, 0, 7); g.fill(); }
+  g.globalAlpha = 0.6; g.strokeStyle = '#3c2a18'; g.lineWidth = 9; for (const x of [96, 158]) { g.beginPath(); g.moveTo(x, 34); g.bezierCurveTo(x + 9, 90, x - 9, 160, x + 4, 222); g.stroke(); } g.globalAlpha = 1;
+  return tex(c, false);
+}
+/** صفوف خضار مزروعة. */
+export function crops() {
+  const c = canvas(256), g = c.getContext('2d')!, r = rng(71); g.fillStyle = '#8a6a48'; g.fillRect(0, 0, 256, 256); blotches(g, r, 30, ['#79593a', '#9c7b56'], 20, 60, 0.6);
+  for (let i = 0; i < 6; i++) { const x = (i + 0.5) * (256 / 6); g.fillStyle = 'rgba(60,42,26,.45)'; g.fillRect(x + 13, 0, 8, 256); for (let y = 0; y < 256; y += 7) for (let k = 0; k < 4; k++) { const v = r(); g.fillStyle = `rgb(${62 + v * 60},${98 + v * 62},${40 + v * 30})`; g.beginPath(); g.ellipse(x + (r() - 0.5) * 18, y + r() * 7, 6 + r() * 4, 3 + r() * 2, r() * 3, 0, 7); g.fill(); } }
+  return tex(c, true);
+}
+/** ضوء الشبابيك ليلًا على مقاس أطلس الواجهات: غرف قليلة منارة، ومحلات مفتوحة. */
+export function windowsLit(size: number) {
+  const c = canvas(size), g = c.getContext('2d')!, T = size / 4; g.fillStyle = '#000'; g.fillRect(0, 0, size, size);
+  const lit = (i: number, x: number, y: number, w: number, h: number, a: string, b: string) => { const X = (i % 4) * T + (x * T) / 100, Y = Math.floor(i / 4) * T + (y * T) / 100, q = g.createLinearGradient(0, Y, 0, Y + (h * T) / 100); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(X, Y, (w * T) / 100, (h * T) / 100); };
+  lit(TILE.curtain, 29, 24, 42, 44, '#ffcf86', '#c98a45'); lit(TILE.shopOpen, 8, 18, 84, 80, '#ffe2a8', '#8a5a2c'); lit(TILE.patched, 24, 23, 52, 48, '#4a4632', '#2e2a1c');
+  return tex(c, false);
+}
+/** واجهة متكررة 4×4 طوابق مركّبة من بلاطات الأطلس: للمباني البعيدة، فيكفي الجدار مثلثان. */
+export function farWall(atlas: THREE.Texture, srgb = true) {
+  const src = atlas.image as HTMLCanvasElement, S = src.width / 2, c = canvas(S), g = c.getContext('2d')!, T = src.width / 4, r = rng(77), kinds = [TILE.shutter, TILE.curtain, TILE.twin, TILE.shutter, TILE.plain, TILE.ac, TILE.curtain, TILE.patched, TILE.twin, TILE.cracked];
+  for (let i = 0; i < 16; i++) { const k = pick(r, kinds); g.drawImage(src, (k % 4) * T, Math.floor(k / 4) * T, T, T, ((i % 4) * S) / 4, (Math.floor(i / 4) * S) / 4, S / 4, S / 4); }
+  const t = tex(c, true); t.colorSpace = srgb ? THREE.SRGBColorSpace : t.colorSpace; return t;
+}
+/** وجه ساعة بأرقام شرقية. */
+export function clockFace() {
+  const c = canvas(256), g = c.getContext('2d')!; g.fillStyle = '#f4ecd8'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.strokeStyle = '#3a4a4c'; g.lineWidth = 10; g.stroke(); g.fillStyle = '#26363a'; g.font = '700 38px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 1; i <= 12; i++) { const a = (i / 12) * 6.283; g.fillText(String(i).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]!), 128 + Math.sin(a) * 94, 128 - Math.cos(a) * 94); }
+  g.lineCap = 'round'; g.lineWidth = 11; g.beginPath(); g.moveTo(128, 128); g.lineTo(84, 98); g.stroke(); g.lineWidth = 7; g.beginPath(); g.moveTo(128, 128); g.lineTo(150, 48); g.stroke(); return tex(c, false);
+}
+/** بقعة ضوء دافئة تحت المصباح. */
+export function glow() {
+  const c = canvas(128), g = c.getContext('2d')!, q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, '#fff'); q.addColorStop(0.35, '#9a9a9a'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return tex(c, false);
 }

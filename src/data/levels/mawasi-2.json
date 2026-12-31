@@ -1,0 +1,57 @@
+{
+  "id": "mawasi-2",
+  "line": "mawasi",
+  "map": "mawasi",
+  "weather": "rain",
+  "vehicle": "pickup",
+  "quick": false,
+  "festive": false,
+  "mud": 8,
+  "puddles": 10,
+  "convoy": false,
+  "timeOfDay": "overcast",
+  "aid": "flour",
+  "trailer": "tarp",
+  "cargo": {
+    "flour": 9
+  },
+  "families": 13,
+  "potholes": 10,
+  "traffic": 3,
+  "crossings": 2,
+  "seed": 1013,
+  "parTime": 180,
+  "depot": [
+    1237.7,
+    -929.7
+  ],
+  "landmark": {
+    "type": "kites",
+    "at": [
+      1216,
+      -863
+    ],
+    "radius": 20
+  },
+  "closed": [],
+  "stops": [
+    {
+      "at": [
+        1038.9,
+        -775.1
+      ],
+      "families": 6,
+      "nameKey": "stop.mawasi2.a",
+      "speaker": "dalia"
+    },
+    {
+      "at": [
+        1084.8,
+        -1070.9
+      ],
+      "families": 7,
+      "nameKey": "stop.mawasi2.b",
+      "speaker": "bahri"
+    }
+  ]
+}

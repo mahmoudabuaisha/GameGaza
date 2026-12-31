@@ -9,14 +9,40 @@
   "seed": 67,
   "vehicle": "pickup",
   "trailer": "open",
-  "cargo": {"gift": 13},
-  "depot": [-215, 492],
-  "landmark": {"type": "garden", "at": [-452, 300], "radius": 34},
-  "stops": [{"at": [-509, 322], "families": 6, "nameKey": "stop.quick.gift", "speaker": "abuNabil"}],
+  "cargo": {
+    "gift": 13
+  },
+  "depot": [
+    -215,
+    492
+  ],
+  "landmark": {
+    "type": "garden",
+    "at": [
+      -452,
+      300
+    ],
+    "radius": 34
+  },
+  "stops": [
+    {
+      "at": [
+        -509,
+        322
+      ],
+      "families": 6,
+      "nameKey": "stop.quick.gift",
+      "speaker": "abuNabil"
+    }
+  ],
   "potholes": 12,
   "puddles": 0,
   "traffic": 4,
   "crossings": 3,
   "quick": true,
-  "festive": true
+  "festive": true,
+  "weather": "clear",
+  "mud": 0,
+  "convoy": false,
+  "closed": []
 }
