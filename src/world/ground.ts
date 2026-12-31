@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { P, Roads } from './roads';
-import { asphalt, drift, paving, sand, track } from './textures';
+import { asphalt, drift, paving, sand, track, traffic, chalk } from './textures';
 import { photoTexture } from './photos';
 import { mirror } from '../core/post';
 
@@ -91,7 +91,7 @@ export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet =
   quad(gp, gu, [x0, z0], [x1, z0], [x1, z1], [x0, z1], 0, [x0 / W, z0 / W], [x1 / W, z0 / W], [x1 / W, z1 / W], [x0 / W, z1 / W]);
   layer(geo(gp, gu), { map: sandTex, ...(rich && relief('sand-n', 2, 0.8)), color: new THREE.Color(tint).multiplyScalar(wet ? 0.72 : 1), roughness: wet ? 0.8 : 0.96 }, -10);
 
-  const walk: [number[], number[]] = [[], []], kerb: [number[], number[]] = [[], []], road: [number[], number[]] = [[], []], sandy: [number[], number[]] = [[], []], marks: [number[], number[]] = [[], []];
+  const walk: [number[], number[]] = [[], []], kerb: [number[], number[]] = [[], []], road: [number[], number[]] = [[], []], sandy: [number[], number[]] = [[], []], marks: [number[], number[]] = [[], []], wear: [number[], number[]] = [[], []];
   const dirt: [number[], number[]] = [[], []], ends: P[] = [];
   for (const e of roads.edges) {
     const w = e.hw;
@@ -105,10 +105,13 @@ export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet =
     ends.push(inner[0]!, inner[inner.length - 1]!);
     // نقاط إضافية قرب الطرفين حتى يتلاشى الرمل بدل أن ينقطع
     const soft = split(inner, 7), back = [...soft].reverse();
-    ribbon(soft, w + 1.0, w - 2.4, ...sandy, 0, 0.03);
-    ribbon(back, w + 1.0, w - 2.4, ...sandy, 0, 0.03);
+    ribbon(soft, w + 1.0, w - 1.7, ...sandy, 0, 0.03);
+    ribbon(back, w + 1.0, w - 1.7, ...sandy, 0, 0.03);
+    ribbon(soft, -w, w, ...wear, 0, 0.026);
     if (e.cls < 2) {
-      for (let s = 0; ; s += 7) { const p = trim(inner, s, 0); if (p.length < 2) break; const L = p.reduce((q, c, i) => (i ? q + Math.hypot(c[0] - p[i - 1]![0], c[1] - p[i - 1]![1]) : 0), 0); if (L < 3.2) break; ribbon(trim(p, 0, L - 3), -0.075, 0.075, ...marks, 13, 0.035); }
+      for (let s = 0; ; s += 7) { const p = trim(inner, s, 0); if (p.length < 2) break; const L = p.reduce((q, c, i) => (i ? q + Math.hypot(c[0] - p[i - 1]![0], c[1] - p[i - 1]![1]) : 0), 0); if (L < 3.2) break; ribbon(trim(p, 0, L - 3), -0.075, 0.075, ...marks, 3, 0.035); }
+      // ممر مشاة باهت عند كل تقاطع
+      const near = [roads.degree(e.a) > 2 ? inner : null, roads.degree(e.b) > 2 ? [...inner].reverse() : null]; if (roads.nodes.length) for (const q of near) { if (!q) continue; const bar = trim(q, 0, 0), L = bar.reduce((k, c, i) => (i ? k + Math.hypot(c[0] - bar[i - 1]![0], c[1] - bar[i - 1]![1]) : 0), 0); if (L < 9) continue; if ((e.pts.length * 7 + Math.round(e.len)) % 3 === 0) continue; const seg = trim(q, 0.4, L - 2.9); for (let o = -w + 0.55; o < w - 0.5; o += 0.98) ribbon(seg, o, o + 0.48, ...marks, 3, 0.035); }
     }
   }
   roads.nodes.forEach((n, i) => {
@@ -116,7 +119,7 @@ export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet =
     const w = Math.max(...paved.map((e) => e.hw));
     disc(n, w + 2.6, ...walk, 5, 0.01); disc(n, w + 0.22, ...kerb, 3, 0.015); disc(n, w, ...road, 13, 0.02);
   });
-  layer(geo(...walk), { map: paving(texSize) }, -9);
+  layer(geo(...walk), { map: paving(texSize), ...(wet && { color: 0x9a9da0, roughness: 0.42 }) }, -9);
   layer(geo(...kerb), { color: 0xa39885 }, -8.5);
   const asp = asphalt(texSize);
   layer(geo(...road), { map: asp, ...(rich && relief('asphalt-n', 2, wet ? 0.5 : 0.9)), ...(wet ? { color: 0x7d8288, roughness: 0.3, envMapIntensity: 1.6 } : { roughness: 0.92 }) }, -8);
@@ -125,6 +128,8 @@ export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet =
   for (let i = 0; i < sandy[0].length / 3; i++) { let d = 99; for (const e of ends) d = Math.min(d, Math.hypot(sandy[0][i * 3]! - e[0], sandy[0][i * 3 + 2]! - e[1])); sa[i * 4 + 3] = Math.min(1, Math.max(0, (d - 5.5) / 4)); }
   sg.setAttribute('color', new THREE.BufferAttribute(sa, 4));
   layer(sg, { map: drift(), vertexColors: true, transparent: true, color: new THREE.Color(tint).multiplyScalar(wet ? 0.72 : 1) }, -7, true);
-  layer(geo(...marks), { color: 0xe9e2cf, transparent: true, opacity: 0.55 }, -6, true);
+  const wg = geo(...wear), wa = new Float32Array((wear[0].length / 3) * 4).fill(1); for (let i = 0; i < wear[0].length / 3; i++) { let d = 99; for (const e of ends) d = Math.min(d, Math.hypot(wear[0][i * 3]! - e[0], wear[0][i * 3 + 2]! - e[1])); wa[i * 4 + 3] = Math.min(1, Math.max(0, (d - 5) / 5)); }
+  wg.setAttribute('color', new THREE.BufferAttribute(wa, 4)); layer(wg, { map: traffic(), vertexColors: true, transparent: true, roughness: wet ? 0.35 : 0.85 }, -7.8, true);
+  layer(geo(...marks), { map: chalk(), color: 0xf0ead9, transparent: true, opacity: 0.52 }, -6, true);
   return g;
 }

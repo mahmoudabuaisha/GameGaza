@@ -36,12 +36,12 @@ function grain(g: CanvasRenderingContext2D, r: Rng, amount: number) {
   }
   g.putImageData(d, 0, 0);
 }
-function cracks(g: CanvasRenderingContext2D, r: Rng, n: number, color: string, len: number, width = 1.2) {
+function cracks(g: CanvasRenderingContext2D, r: Rng, n: number, color: string, len: number, width = 1.2, turn = 1.1) {
   g.strokeStyle = color; g.lineCap = 'round';
   for (let i = 0; i < n; i++) {
     let x = r() * g.canvas.width, y = r() * g.canvas.height, a = r() * 6.28;
     g.lineWidth = width * (0.5 + r()); g.beginPath(); g.moveTo(x, y);
-    for (let k = 0; k < len; k++) { a += (r() - 0.5) * 1.1; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); }
+    for (let k = 0; k < len; k++) { a += (r() - 0.5) * turn; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); }
     g.stroke();
   }
 }
@@ -50,14 +50,14 @@ export function asphalt(S: number) {
   const c = canvas(S), g = c.getContext('2d')!, r = rng(5), k = S / 1024;
   g.fillStyle = '#74706a'; g.fillRect(0, 0, S, S); const real = laid(g, 'asphalt', 2);
   blotches(g, r, 60, ['#5c5955', '#8b8377', '#9c9080', '#625f5b'], 40 * k, 200 * k, real ? 0.3 : 0.5);
-  blotches(g, r, 34, ['#b8a27e', '#c0aa85'], 50 * k, 190 * k, real ? 0.4 : 0.55); // رمل مبعثر
+  blotches(g, r, 34, ['#b8a27e', '#c0aa85'], 40 * k, 130 * k, real ? 0.22 : 0.5); if (real) { g.globalAlpha = 0.2; g.fillStyle = '#4d4b4a'; g.fillRect(0, 0, S, S); g.globalAlpha = 1; } // رمل مبعثر
   if (!real) for (let i = 0; i < 5200; i++) { g.fillStyle = pick(r, ['#8f8a81', '#55524e', '#a79c8a', '#4a4845']); g.globalAlpha = 0.55; const s = (0.8 + r() * 2.2) * k; g.fillRect(r() * S, r() * S, s, s); }
-  g.globalAlpha = 0.5; cracks(g, r, 26, '#3e3b38', 26, 1.6 * k);
+  g.globalAlpha = 0.5; cracks(g, r, 15, '#2f2c2a', 22, 1.5 * k, 0.45);
   // رقع إسفلت أحدث، وحُفر سطحية انكشف فيها الحصى
   g.globalAlpha = 0.4;
   for (let i = 0; i < 5; i++) { g.fillStyle = '#4d4b49'; g.fillRect(r() * S * 0.8, r() * S * 0.8, (60 + r() * 130) * k, (40 + r() * 90) * k); }
   g.globalAlpha = 1; const deb = photo('debris');
-  if (deb) for (let i = 0; i < 9; i++) { const x = (0.12 + r() * 0.76) * S, y = (0.12 + r() * 0.76) * S, q = (24 + r() * 60) * k; const p = canvas(Math.ceil(q * 2.6)), h = p.getContext('2d')!, m = p.width / 2, ph = r() * 6; h.filter = `blur(${1.5 * k}px)`; h.beginPath(); for (let j = 0; j < 40; j++) { const a = (j / 40) * 6.283, z = q * (0.75 + 0.2 * Math.sin(a * 3 + ph) + 0.12 * Math.sin(a * 7 + ph * 2) + r() * 0.08); h.lineTo(m + Math.cos(a) * z, m + Math.sin(a) * z * 0.7); } h.fill(); h.filter = 'none'; h.globalCompositeOperation = 'source-in'; h.drawImage(deb, r() * 500, r() * 500, 420, 420, 0, 0, p.width, p.width); g.globalAlpha = 0.85; g.drawImage(p, x - m, y - m); g.globalAlpha = 1; }
+  if (deb) for (let i = 0; i < 4; i++) { const x = (0.12 + r() * 0.76) * S, y = (0.12 + r() * 0.76) * S, q = (24 + r() * 60) * k; const p = canvas(Math.ceil(q * 2.6)), h = p.getContext('2d')!, m = p.width / 2, ph = r() * 6; h.filter = `blur(${1.5 * k}px)`; h.beginPath(); for (let j = 0; j < 40; j++) { const a = (j / 40) * 6.283, z = q * (0.75 + 0.2 * Math.sin(a * 3 + ph) + 0.12 * Math.sin(a * 7 + ph * 2) + r() * 0.08); h.lineTo(m + Math.cos(a) * z, m + Math.sin(a) * z * 0.7); } h.fill(); h.filter = 'none'; h.globalCompositeOperation = 'source-in'; h.drawImage(deb, r() * 500, r() * 500, 420, 420, 0, 0, p.width, p.width); g.globalAlpha = 0.85; g.drawImage(p, x - m, y - m); g.globalAlpha = 1; }
   if (!real) grain(g, r, 22);
   return tex(c, true);
 }
@@ -69,21 +69,41 @@ export function sand(S: number) {
   g.globalAlpha = 1; if (!real) grain(g, r, 20);
   return tex(c, true);
 }
+/** بلاط رصيف 40 سم: صفوف رمادية يقطعها صفّ محمرّ، وبلاطات ناقصة بان تحتها الرمل. */
 export function paving(S: number) {
-  const c = canvas(S), g = c.getContext('2d')!, r = rng(3), n = 8, q = S / n;
-  const real = laid(g, 'concrete', 2);
+  const c = canvas(S), g = c.getContext('2d')!, r = rng(3), n = 12, q = S / n; laid(g, 'concrete', 2);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const v = 158 + r() * 26; g.fillStyle = `rgb(${v + 8},${v},${v - 16})`; g.globalAlpha = real ? 0.35 : 1; g.fillRect(x * q, y * q, q, q); g.globalAlpha = 1;
-    if (real && r() < 0.07) { const d = photo('debris'); if (d) g.drawImage(d, r() * 700, r() * 700, 300, 300, x * q, y * q, q, q); }
-    g.strokeStyle = 'rgba(66,56,44,.62)'; g.lineWidth = S / 340; g.strokeRect(x * q, y * q, q, q);
+    const v = 148 + r() * 34, red = (x + y) % 6 === 0 || (x - y + n) % 6 === 0; g.fillStyle = red ? `rgb(${v + 2},${v - 24},${v - 42})` : `rgb(${v + 6},${v - 2},${v - 20})`; g.globalAlpha = 0.72; g.fillRect(x * q, y * q, q, q); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(255,248,232,.16)'; g.fillRect(x * q, y * q, q, q * 0.05); g.fillRect(x * q, y * q, q * 0.05, q);
+    const gone = r(); if (gone < 0.035) { g.fillStyle = '#a58b66'; g.fillRect(x * q, y * q, q, q); const d = photo('debris'); if (d) { g.globalAlpha = 0.5; g.drawImage(d, r() * 700, r() * 700, 200, 200, x * q, y * q, q, q); g.globalAlpha = 1; } } else if (gone < 0.1) { g.strokeStyle = 'rgba(60,50,38,.8)'; g.lineWidth = S / 700; g.beginPath(); g.moveTo(x * q, (y + r()) * q); g.lineTo((x + 0.4 + r() * 0.2) * q, (y + r()) * q); g.lineTo((x + 1) * q, (y + r()) * q); g.stroke(); }
+    g.strokeStyle = 'rgba(92,76,54,.8)'; g.lineWidth = S / 380; g.strokeRect(x * q, y * q, q, q);
   }
-  blotches(g, r, 40, ['#c4ab84', '#b29a75', '#8c8374'], S / 14, S / 4, 0.6);
-  g.globalAlpha = 0.4; cracks(g, r, 12, '#5a5248', 14, S / 600); g.globalAlpha = 1; grain(g, r, 16);
+  blotches(g, r, 34, ['#c4ab84', '#b29a75', '#8c8374'], S / 16, S / 5, 0.5); grain(g, r, 14);
   return tex(c, true);
+}
+/** أثر الاستعمال فوق الإسفلت: مجرى العجلات، وخط زيت، ووصلات، وأوساخ عند الحافة. العرض هو الشارع كله. */
+export function traffic() {
+  const c = canvas(512, 1024), g = c.getContext('2d')!, r = rng(83), W = 512, L = 1024;
+  const lane = (x: number, w: number, a: number, col: string) => { const q = g.createLinearGradient((x - w) * W, 0, (x + w) * W, 0); q.addColorStop(0, `rgba(${col},0)`); q.addColorStop(0.5, `rgba(${col},${a})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect((x - w) * W, 0, w * 2 * W, L); };
+  for (const m of [0.25, 0.75]) { lane(m - 0.105, 0.062, 0.2, '44,41,39'); lane(m + 0.105, 0.062, 0.2, '44,41,39'); lane(m, 0.035, 0.12, '30,26,23'); }
+  for (let i = 0; i < 46; i++) { const x = (r() < 0.5 ? 0.25 : 0.75) + (r() - 0.5) * 0.05, y = r() * L, q = 3 + r() * 13, k = g.createRadialGradient(x * W, y, 0, x * W, y, q); k.addColorStop(0, 'rgba(18,15,13,.6)'); k.addColorStop(1, 'rgba(18,15,13,0)'); g.fillStyle = k; g.fillRect(x * W - q, y - q, q * 2, q * 2); }
+  // شقوق مزفّتة بالعرض والطول
+  g.lineCap = 'round'; g.lineJoin = 'round'; for (let i = 0; i < 7; i++) { const y = (i + 0.2 + r() * 0.6) * (L / 7), x0 = r() < 0.5 ? 0 : 0.5 * W, x1 = x0 + W * (r() < 0.4 && !x0 ? 1 : 0.5); g.strokeStyle = 'rgba(26,24,23,.62)'; g.lineWidth = 2.4 + r() * 2.6; g.beginPath(); let yy = y; g.moveTo(x0, yy); for (let x = x0; x <= x1; x += 22) { yy += (r() - 0.5) * 9; g.lineTo(x, yy); } g.stroke(); }
+  g.strokeStyle = 'rgba(30,28,26,.55)'; g.lineWidth = 3; g.beginPath(); for (let y = 0; y <= L; y += 32) g.lineTo(W * 0.5 + Math.sin((y / L) * 6.283 * 2) * 5 + (y % L ? (r() - 0.5) * 7 : 0), y); g.stroke();
+  // شبكة تشقّق مثل جلد التمساح في مجرى العجل
+  for (let k = 0; k < 6; k++) { const cx = [0.14, 0.36, 0.64, 0.86][k % 4]! * W, cy = r() * L; g.strokeStyle = 'rgba(28,25,23,.5)'; g.lineWidth = 1.2; for (let i = 0; i < 34; i++) { const x = cx + (r() - 0.5) * 78, y = cy + (r() - 0.5) * 130, s = 6 + r() * 8, a0 = r() * 6; g.beginPath(); for (let j = 0; j < 6; j++) g.lineTo(x + Math.cos(a0 + j * 1.05) * s, y + Math.sin(a0 + j * 1.05) * s * 1.2); g.closePath(); g.stroke(); } }
+  for (const s of [0, 1]) { const q = g.createLinearGradient(s * W, 0, (s ? 0.92 : 0.08) * W, 0); q.addColorStop(0, 'rgba(70,56,38,.7)'); q.addColorStop(0.35, 'rgba(96,78,54,.45)'); q.addColorStop(1, 'rgba(96,78,54,0)'); g.fillStyle = q; g.fillRect(s ? W * 0.92 : 0, 0, W * 0.08, L); }
+  const t = tex(c, true); t.wrapS = THREE.ClampToEdgeWrapping; return t;
+}
+/** دهان طرق متقشّر. */
+export function chalk() {
+  const c = canvas(256), g = c.getContext('2d')!, r = rng(91); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 5200; i++) { g.globalAlpha = 0.2 + r() * 0.7; const s = 0.5 + r() ** 3 * 5; g.beginPath(); g.ellipse(r() * 256, r() * 256, s, s * (0.4 + r() * 0.6), r() * 3, 0, 7); g.fill(); }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return tex(c, true);
 }
 
 /** أطلس الواجهات 4×4: كل خلية طابق واحد بعرض فتحة واحدة. */
-export const TILE = { plain: 0, shutter: 1, curtain: 2, twin: 3, door: 4, shopA: 5, shopOpen: 6, shopB: 7, block: 8, blockHole: 9, broken: 10, patched: 11, ac: 12, lattice: 13, roof: 14, cracked: 15 } as const;
+export const TILE = { plain: 0, shutter: 1, curtain: 2, twin: 3, door: 4, shopA: 5, shopOpen: 6, shopB: 7, block: 8, blockHole: 9, broken: 10, patched: 11, gate: 12, lattice: 13, roof: 14, cracked: 15 } as const;
 export function facades(size: number) {
   const c = canvas(size), g = c.getContext('2d')!, r = rng(21), T = size / 4, u = T / 100;
   const cell = (i: number, draw: () => void) => {
@@ -120,7 +140,12 @@ export function facades(size: number) {
   cell(3, () => { wall(); window(14, 26, 27, 40); window(59, 26, 27, 40); g.strokeStyle = '#4a4f50'; g.lineWidth = 0.9; for (const x of [14, 59]) for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(x + i * 4.5, 26); g.lineTo(x + i * 4.5, 66); g.stroke(); } });
   cell(4, () => { wall(); recess(20, 20, 60, 78, '#2a2c2a'); window(22, 22, 27, 76); g.fillStyle = '#7f5f42'; g.fillRect(52, 22, 26, 76); g.strokeStyle = '#5b4129'; g.lineWidth = 1.2; g.strokeRect(55, 26, 20, 30); g.strokeRect(55, 61, 20, 32); });
   cell(5, () => shop('#4f8272', '#35594e'));
-  cell(6, () => { wall(); g.fillStyle = '#2a221b'; g.fillRect(6, 16, 88, 84); const gg = g.createLinearGradient(0, 16, 0, 100); gg.addColorStop(0, '#15110d'); gg.addColorStop(1, '#5e4a34'); g.fillStyle = gg; g.fillRect(8, 18, 84, 82); for (let s = 0; s < 4; s++) { g.fillStyle = '#7a6446'; g.fillRect(12, 36 + s * 14, 76, 2); for (let x = 13; x < 86; x += 5) { g.fillStyle = pick(r, ['#b9482f', '#d8a53a', '#4e8a5f', '#e5dcc8', '#3f6f9c', '#8c5a8a']); const h = 5 + r() * 5; g.fillRect(x, 36 + s * 14 - h, 4, h); } } g.fillStyle = 'rgba(12,8,4,.45)'; g.fillRect(8, 18, 84, 12); });
+  cell(6, () => { // دكان مفتوح: رفوف علب وقناني وأكياس، وإضاءة من السقف
+    wall(); const gg = g.createLinearGradient(0, 18, 0, 100); gg.addColorStop(0, '#6b5a44'); gg.addColorStop(0.5, '#8a7557'); gg.addColorStop(1, '#5a4934'); g.fillStyle = gg; g.fillRect(8, 18, 84, 82);
+    const tones = ['#a8513c', '#c9a052', '#6d8f6e', '#d9cfb8', '#5f7f96', '#8f7a88', '#b98a5c', '#e6e0d0'];
+    for (let s = 0; s < 4; s++) { const y = 37 + s * 13; g.fillStyle = '#3a2d20'; g.fillRect(11, y - 11, 78, 11); let x = 12; while (x < 86) { const c = pick(r, tones), n = 2 + Math.floor(r() * 4), w = 1.5 + r() * 1.9, h = 4.5 + r() * 5, round = r() < 0.45; for (let i = 0; i < n && x < 87; i++, x += w + 0.25) { const v = 0.82 + r() * 0.18; g.globalAlpha = v; g.fillStyle = c; g.fillRect(x, y - h, w, h); if (round) { g.fillStyle = '#ddd6c6'; g.fillRect(x + w * 0.3, y - h - 1.2, w * 0.4, 1.3); } g.globalAlpha = 1; g.fillStyle = 'rgba(255,250,235,.45)'; g.fillRect(x + 0.2, y - h * 0.62, w - 0.4, h * 0.26); g.fillStyle = 'rgba(20,12,6,.3)'; g.fillRect(x + w * 0.76, y - h, w * 0.24, h); } x += 0.7; } g.fillStyle = '#a98d66'; g.fillRect(10, y, 80, 1.7); g.fillStyle = 'rgba(15,10,6,.5)'; g.fillRect(10, y + 1.7, 80, 2); }
+    for (let i = 0; i < 6; i++) { const x = 11 + i * 13.4, h = 9 + r() * 5; g.fillStyle = pick(r, ['#d8ccb0', '#c9b48c', '#e4dccb', '#b7c4b4']); g.beginPath(); g.ellipse(x + 6, 98 - h * 0.35, 6.4, h * 0.75, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(80,60,36,.35)'; g.beginPath(); g.ellipse(x + 8.6, 98 - h * 0.3, 3, h * 0.65, 0, 0, 7); g.fill(); }
+    const top = g.createRadialGradient(50, 18, 2, 50, 18, 46); top.addColorStop(0, 'rgba(255,236,190,.5)'); top.addColorStop(1, 'rgba(255,236,190,0)'); g.fillStyle = top; g.fillRect(8, 18, 84, 50); });
   cell(7, () => shop('#8b9aa3', '#606d75'));
   cell(8, blocks);
   cell(9, () => { blocks(); recess(28, 25, 44, 50, '#1b1814'); g.fillStyle = '#6b655a'; g.fillRect(28, 72, 44, 3); });
@@ -130,7 +155,10 @@ export function facades(size: number) {
   const peel = (cx: number, cy: number, rx: number, ry: number) => { const path = torn(cx, cy, rx, ry); g.fillStyle = 'rgba(206,196,178,.9)'; path(1.03, -0.4, -0.5); g.fill(); brick(() => path()); g.save(); path(); g.clip(); g.strokeStyle = 'rgba(40,30,20,.5)'; g.lineWidth = 2.4; path(1.01, 0.9, 1.2); g.stroke(); g.restore(); return path; };
   cell(10, () => { wall(); const hole = peel(50, 48, 40, 34); hole(0.62, 1, 2); g.fillStyle = '#1d1915'; g.fill(); g.save(); hole(0.62, 1, 2); g.clip(); g.fillStyle = '#5d5447'; hole(0.62, 5, 8); g.fill(); g.fillStyle = '#17130f'; hole(0.5, 3, 1); g.fill(); g.restore(); g.strokeStyle = '#6b4a34'; g.lineWidth = 1.1; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(24 + i * 10, 22 + r() * 8); g.quadraticCurveTo(28 + i * 9, 38, 22 + i * 11 + r() * 8, 42 + r() * 14); g.stroke(); } });
   cell(11, () => { wall(); recess(24, 22, 52, 50, '#6f8f9c'); g.fillStyle = '#8fb3bf'; g.fillRect(22, 21, 56, 52); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(22, 24 + i * 9 + r() * 4); g.lineTo(78, 21 + i * 9 + r() * 7); g.stroke(); } g.fillStyle = '#7a5c3e'; g.fillRect(20, 20, 60, 2.4); g.fillRect(20, 71, 60, 2.4); });
-  cell(12, () => { wall(); window(18, 24, 38, 44); g.fillStyle = '#d9d6cc'; g.fillRect(64, 50, 28, 18); g.fillStyle = '#84827a'; g.beginPath(); g.arc(75, 59, 7, 0, 7); g.fill(); g.fillStyle = 'rgba(40,30,20,.4)'; g.fillRect(64, 68, 28, 3); });
+  cell(12, () => { // باب بيت حديد بضلفتين وشراعة
+    wall(); recess(29, 24, 42, 76, '#5d6f6a'); g.fillStyle = '#33424a'; g.fillRect(31, 26, 38, 13); g.strokeStyle = '#c9c4b6'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(34 + i * 6.4, 26); g.lineTo(34 + i * 6.4, 39); g.stroke(); }
+    for (const x of [30, 50.6]) { const q = g.createLinearGradient(x, 0, x + 19, 0); q.addColorStop(0, '#6f8580'); q.addColorStop(0.5, '#5c716c'); q.addColorStop(1, '#4a5c58'); g.fillStyle = q; g.fillRect(x, 41, 19.4, 59); for (const [y, h] of [[45, 20], [69, 25]] as const) { g.strokeStyle = 'rgba(20,28,26,.6)'; g.lineWidth = 1; g.strokeRect(x + 3.5, y, 12.4, h); g.strokeStyle = 'rgba(220,232,226,.3)'; g.strokeRect(x + 4.4, y + 1, 12.4, h); } }
+    g.fillStyle = '#c8b98f'; g.fillRect(47.6, 67, 1.6, 5); g.fillStyle = 'rgba(120,70,36,.3)'; for (let i = 0; i < 9; i++) g.fillRect(30 + r() * 36, 84 + r() * 12, 2 + r() * 7, 3 + r() * 6); });
   cell(13, () => { wall(); g.fillStyle = '#4b4439'; g.fillRect(32, 12, 36, 82); for (let y = 0; y < 9; y++) for (let x = 0; x < 4; x++) { g.fillStyle = '#d5ccbb'; g.fillRect(32 + x * 9 + ((y % 2) * 1), 12 + y * 9.2, 6, 6.4); } });
   cell(14, () => { g.fillStyle = '#b5aa98'; g.fillRect(0, 0, 100, 100); const co = photo('concrete'); if (co) g.drawImage(co, 0, 0, 100, 100); for (let i = 0; i < 40; i++) { const x = r() * 100, y = r() * 100, q = 6 + r() * 20, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, pick(r, ['#a0947f99', '#c8bda999', '#8f867699'])); gr.addColorStop(1, '#b5aa9800'); g.fillStyle = gr; g.fillRect(0, 0, 100, 100); } });
   cell(15, () => { wall(); peel(72, 24, 24, 15); peel(20, 80, 19, 17); g.strokeStyle = 'rgba(70,58,44,.65)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(70, 30); g.lineTo(58, 44); g.lineTo(61, 56); g.lineTo(46, 71); g.lineTo(30, 76); g.stroke(); });
@@ -240,7 +268,7 @@ export function windowsLit(size: number) {
 }
 /** واجهة متكررة 4×4 طوابق مركّبة من بلاطات الأطلس: للمباني البعيدة، فيكفي الجدار مثلثان. */
 export function farWall(atlas: THREE.Texture, srgb = true) {
-  const src = atlas.image as HTMLCanvasElement, S = src.width / 2, c = canvas(S), g = c.getContext('2d')!, T = src.width / 4, r = rng(77), kinds = [TILE.shutter, TILE.curtain, TILE.twin, TILE.shutter, TILE.plain, TILE.ac, TILE.curtain, TILE.patched, TILE.twin, TILE.cracked];
+  const src = atlas.image as HTMLCanvasElement, S = src.width / 2, c = canvas(S), g = c.getContext('2d')!, T = src.width / 4, r = rng(77), kinds = [TILE.shutter, TILE.curtain, TILE.twin, TILE.shutter, TILE.plain, TILE.twin, TILE.curtain, TILE.patched, TILE.twin, TILE.cracked];
   for (let i = 0; i < 16; i++) { const k = pick(r, kinds); g.drawImage(src, (k % 4) * T, Math.floor(k / 4) * T, T, T, ((i % 4) * S) / 4, (Math.floor(i / 4) * S) / 4, S / 4, S / 4); }
   const t = tex(c, true); t.colorSpace = srgb ? THREE.SRGBColorSpace : t.colorSpace; return t;
 }

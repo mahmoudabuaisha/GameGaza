@@ -4,12 +4,13 @@ import { pick, rng, type Rng } from '../core/math';
 import type { MapData, P, Roads } from './roads';
 import { farWall, SIGNS, TILE } from './textures';
 import type { Theme } from '../data/lines';
+import { facadeSkin, SKIN } from './facade';
 
 type RGB = [number, number, number];
 /** يجمع رباعيات بإحداثيات أطلس الواجهات، مقسّمة إلى مربعات للقصّ حسب الكاميرا. */
 class Quads {
-  pos: number[] = []; uv: number[] = []; col: number[] = [];
-  tri(a: number[], b: number[], c: number[], ua: P, ub: P, uc: P, ca: RGB, cb = ca, cc = ca) { this.pos.push(...a, ...b, ...c); this.uv.push(...ua, ...ub, ...uc); this.col.push(...ca, ...cb, ...cc); }
+  pos: number[] = []; uv: number[] = []; col: number[] = []; skin: number[] = []; /** كسوة ما يُضاف الآن */ sk = 0;
+  tri(a: number[], b: number[], c: number[], ua: P, ub: P, uc: P, ca: RGB, cb = ca, cc = ca) { this.pos.push(...a, ...b, ...c); this.uv.push(...ua, ...ub, ...uc); this.col.push(...ca, ...cb, ...cc); this.skin.push(this.sk, this.sk, this.sk); }
   /** p1→p0 من اليسار لليمين عند النظر من الخارج */
   wall(p1: P, p0: P, y0: number, y1: number, tile: number, c: RGB, base = 1, v1 = 1) {
     const u0 = (tile % 4) / 4 + 0.002, u1 = u0 + 0.246, vt = 1 - Math.floor(tile / 4) / 4 - 0.002, vb = vt - 0.246 * v1;
@@ -35,10 +36,16 @@ class Quads {
     }
   }
   box(cx: number, cz: number, ax: P, hx: number, hz: number, y0: number, y1: number, c: RGB, tile = TILE.roof as number) {
+    const keep = this.sk; this.sk = tile === TILE.lattice ? SKIN.raw : SKIN.cast;
     const n: P = [-ax[1], ax[0]], k = (s: number, t: number): P => [cx + ax[0] * hx * s + n[0] * hz * t, cz + ax[1] * hx * s + n[1] * hz * t];
     const poly = [k(-1, -1), k(1, -1), k(1, 1), k(-1, 1)];
     for (let i = 0; i < 4; i++) this.wall(poly[(i + 1) % 4]!, poly[i]!, y0, y1, tile, c);
-    this.flat(poly, y1, tile, c); this.flat(poly, y0, tile, [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55], false);
+    this.flat(poly, y1, tile, c); this.flat(poly, y0, tile, [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55], false); this.sk = keep;
+  }
+  /** حزام بارز على طول جدار: وجه وسطح وبطن. */
+  band(p1: P, p0: P, nx: number, nz: number, y0: number, y1: number, d: number, c: RGB) {
+    const keep = this.sk; this.sk = SKIN.cast; const o = (p: P): P => [p[0] + nx * d, p[1] + nz * d], a = o(p1), b = o(p0);
+    this.wall(a, b, y0, y1, TILE.roof, c); this.flat([p1, p0, b, a], y1, TILE.roof, c); this.flat([p1, p0, b, a], y0, TILE.roof, [c[0] * 0.5, c[1] * 0.48, c[2] * 0.45], false); this.sk = keep;
   }
   /** بلاطة سقف مائلة: y عند المركز، وميلان على x وz. */
   slab(p: P[], y: number, gx: number, gz: number, th: number, c: RGB) {
@@ -49,14 +56,14 @@ class Quads {
   }
   geometry() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('skin', new THREE.Float32BufferAttribute(this.skin, 1));
     g.computeVertexNormals(); g.computeBoundingSphere(); return g;
   }
 }
 
 export interface Clear { x: number; z: number; r: number }
 export interface RoofSpot { x: number; y: number; z: number; r: number }
-export interface Buildings { group: THREE.Group; roofs: RoofSpot[]; rubble: { x: number; z: number; s: number }[]; awnings: { x: number; y: number; z: number; h: number; w: number }[]; polys: P[][] }
+export interface Buildings { group: THREE.Group; roofs: RoofSpot[]; rubble: { x: number; z: number; s: number }[]; awnings: { x: number; y: number; z: number; h: number; w: number }[]; polys: P[][]; /** قطع تُركَّب على الواجهات والأسطح */ bits: { kind: 'rail' | 'rebar' | 'ac' | 'pipe'; x: number; y: number; z: number; h: number; s: [number, number, number] }[]; material: THREE.MeshStandardMaterial }
 
 /** دهان الغرف من الداخل، يظهر حين تنكشف الجدران. */
 const ROOMS: RGB[] = [[0.62, 0.78, 0.8], [0.88, 0.7, 0.64], [0.72, 0.8, 0.62], [0.92, 0.84, 0.6], [0.85, 0.82, 0.78], [0.74, 0.68, 0.8]];
@@ -66,6 +73,14 @@ const PALETTE: Record<Theme['tones'], RGB[]> = {
   old: [[0.9, 0.79, 0.62], [0.84, 0.74, 0.6], [0.95, 0.86, 0.7], [0.78, 0.7, 0.6], [0.88, 0.82, 0.74], [0.8, 0.72, 0.62]],
   rural: [[1, 0.95, 0.85], [0.94, 0.86, 0.72], [0.98, 0.98, 0.95], [0.92, 0.8, 0.68], [0.84, 0.86, 0.8]],
 };
+/** ألوان الدهان: طرش قديم باهت. ونسب الكسوة: حجر، ثم دهان، والباقي قصارة خام. */
+const PAINT: Record<Theme['tones'], { stone: number; paint: number; c: RGB[] }> = {
+  city: { stone: 0.42, paint: 0.36, c: [[1.02, 0.92, 0.74], [0.98, 0.84, 0.7], [0.86, 0.92, 0.9], [1.04, 1, 0.9], [0.95, 0.8, 0.62], [0.9, 0.9, 0.84]] },
+  camp: { stone: 0.06, paint: 0.56, c: [[0.66, 0.84, 0.9], [0.98, 0.8, 0.68], [0.74, 0.9, 0.76], [1, 0.92, 0.66], [0.94, 0.94, 0.9], [0.92, 0.76, 0.74]] },
+  old: { stone: 0.34, paint: 0.28, c: [[1, 0.86, 0.64], [0.92, 0.78, 0.6], [0.98, 0.94, 0.82], [0.84, 0.86, 0.78]] },
+  rural: { stone: 0.18, paint: 0.52, c: [[1.04, 1.02, 0.96], [1, 0.88, 0.68], [0.8, 0.9, 0.9], [0.98, 0.82, 0.7], [0.88, 0.92, 0.76]] },
+};
+const STONE: RGB[] = [[1.06, 0.98, 0.84], [1.02, 0.96, 0.88], [1.04, 0.92, 0.76], [0.98, 0.93, 0.84]];
 const centroid = (p: P[]): P => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
 const area = (p: P[]) => p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]!; return s + q[0] * n[1] - n[0] * q[1]; }, 0) / 2;
 
@@ -73,9 +88,9 @@ const area = (p: P[]) => p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]
 export const castOnly = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
 export function shadowOnly(r: THREE.WebGLRenderer) { const map = r.shadowMap as unknown as { render(...a: unknown[]): void }, base = map.render; map.render = (...a) => { castOnly.visible = true; base.apply(map, a); castOnly.visible = false; }; }
 
-export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed: number, facade: THREE.Texture, signTex: THREE.Texture, detail: boolean, th: Theme, reach: (x: number, z: number) => number, lit: THREE.Texture | null = null, dry: (x: number, z: number) => boolean = () => true): Buildings {
+export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed: number, facade: THREE.Texture, signTex: THREE.Texture, detail: boolean, th: Theme, reach: (x: number, z: number) => number, lit: THREE.Texture | null = null, dry: (x: number, z: number) => boolean = () => true, sun = new THREE.Vector3(0.5, 0.7, 0.5)): Buildings {
   const tones = PALETTE[th.tones];
-  const r = rng(seed), signQ = new Quads(), farQ = new Map<string, Quads>(), chunks = new Map<string, Quads>(), casts = new Map<string, Quads>(), out: Buildings = { group: new THREE.Group(), roofs: [], rubble: [], awnings: [], polys: [] };
+  const r = rng(seed), signQ = new Quads(), farQ = new Map<string, Quads>(), chunks = new Map<string, Quads>(), casts = new Map<string, Quads>(), out: Buildings = { group: new THREE.Group(), roofs: [], rubble: [], awnings: [], polys: [], bits: [], material: null! };
   const chunk = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = new Quads())); return c; };
   // مجسّم للظل فقط: جدار واحد لكل ضلع بدل مربع لكل شباك
   const castAt = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = casts.get(k); if (!c) casts.set(k, (c = new Quads())); return c; };
@@ -112,13 +127,14 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
   }
 
   function building(poly: P[], levels: number, near: boolean, away: number) {
-    const back = away > 42;
+    const back = away > 38;
     const [cx, cz] = centroid(poly), q = chunk(cx, cz), sh = castAt(cx, cz), s = signQ, tone = pick(r, tones), t: RGB = tone.map((v) => v * (0.92 + r() * 0.1)) as RGB;
     const road = roads.nearest(cx, cz)!, main = road.d < 22 && (roads.edges[road.edge]!.cls < 2), A = area(poly);
     let floors = levels || (A < 70 ? 1 + Math.floor(r() * Math.min(3, th.floors[1])) : th.floors[0] + Math.floor(r() * (th.floors[1] + (main ? 1 : 0))));
     if (!near) floors = th.floors[0] + Math.floor(r() * (th.floors[1] + 2));
     out.polys.push(poly);
-    const FH = 3.1, kind = r();
+    const FH = 3.1, kind = r(), PT = PAINT[th.tones], kr = r(), clad = kr < PT.stone ? SKIN.stone : kr < PT.stone + PT.paint ? (r() < 0.4 ? SKIN.dado : SKIN.paint) : SKIN.raw, front: RGB = clad === SKIN.stone ? pick(r, STONE) : clad ? pick(r, PT.c) : t;
+    const near2 = near && away < 34, hoods = r() < 0.45, railed = r() < 0.55, bandC: RGB = clad === SKIN.stone ? [1.12, 1.06, 0.95] : [1.02, 0.98, 0.9];
     if (near && kind < th.ruin && A > 60) { // مبنى مهدوم: كومة ركام وبقايا بلاطات
       out.rubble.push({ x: cx, z: cz, s: Math.min(2.2, Math.sqrt(A) / 6.5) });
       const n = 2 + Math.floor(r() * 3), dir = r() * 6.28, lean = 0.07 + r() * 0.17, sink = r() * 6.28;
@@ -130,7 +146,7 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
     }
     if (back) { // بعيد عن مسار المهمة: جدران كاملة بخامة متكررة وسترة وسطح
       const w = farAt(cx, cz), o = Math.floor(r() * 16), H = floors * FH;
-      for (let i = 0; i < poly.length; i++) { const p0 = poly[i]!, p1 = poly[(i + 1) % poly.length]!, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (L < 0.4) continue; w.tiled(p1, p0, H, Math.max(1, Math.round(L / 3.4)), floors, t, o + i); q.wall(p1, p0, H, H + 0.8, TILE.plain, t); }
+      for (let i = 0; i < poly.length; i++) { const p0 = poly[i]!, p1 = poly[(i + 1) % poly.length]!, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (L < 0.4) continue; w.tiled(p1, p0, H, Math.max(1, Math.round(L / 3.4)), floors, clad ? front : t, o + i); q.wall(p1, p0, H, H + 0.8, TILE.plain, t); }
       q.flat(poly, H + 0.25, TILE.roof, t); if (near) out.roofs.push({ x: cx + (poly[0]![0] - cx) * 0.55, y: H + 0.2, z: cz + (poly[0]![1] - cz) * 0.55, r: Math.sqrt(A) / 2 }); return;
     }
     const frame = near && kind < th.ruin + th.bare && floors > 1; // هيكل مكشوف الأعمدة
@@ -156,11 +172,14 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
       const nx = (p1[1] - p0[1]) / L, nz = -(p1[0] - p0[0]) / L, mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2;
       const n = near ? roads.nearest(mx + nx * 2, mz + nz * 2) : null;
       const street = !!n && n.d < 7 && (n.x - mx) * nx + (n.z - mz) * nz > 0.6 * Math.hypot(n.x - mx, n.z - mz);
+      const skin = street || (clad && r() < 0.3) ? clad : SKIN.raw, W: RGB = skin ? front : t, rough = !street && near && r() < 0.3; // الواجهة وحدها مكسوّة، والجوانب قصارة خام أو طوب
       const shops = street && r() < (main ? 0.85 : 0.35);
       const bays = Math.max(1, Math.round(L / (near ? 3.3 : 6.5))), at = (k: number): P => [p0[0] + ((p1[0] - p0[0]) * k) / bays, p0[1] + ((p1[1] - p0[1]) * k) / bays];
-      const blank = !street && L < 7 && r() < 0.35, colBase = pick(r, [TILE.shutter, TILE.curtain, TILE.twin, TILE.ac] as const);
-      for (let b = 0; b < bays; b++) {
-        const a = at(b), c = at(b + 1), stair = bays > 2 && b === bays >> 1 && !street && r() < 0.5;
+      const blank = !street && L < 7 && r() < 0.35, colBase = pick(r, [TILE.shutter, TILE.curtain, TILE.twin, TILE.curtain] as const);
+      // جدار ظهره لخط السير: لا يُرى إلا من بعيد، فتكفيه خامة متكررة
+      const hidden = near && !street && !torn && !frame && reach(mx + nx * 3, mz + nz * 3) > reach(mx, mz) + 0.6; if (hidden) farAt(cx, cz).tiled(p1, p0, floors * FH, Math.max(1, Math.round(L / 3.4)), floors, t, i * 5 + Math.floor(r() * 16));
+      for (let b = 0; b < (hidden ? 0 : bays); b++) {
+        const a = at(b), c = at(b + 1), entry = !shops && street && b === bays >> 1, stair = bays > 2 && b === bays >> 1 && !street && r() < 0.5;
         const gone = torn && ((i === torn.prev && b >= bays - torn.kp) || (i === torn.i && b < torn.kn)) ? torn.from : 99;
         for (let f = 0; f < Math.min(floors, gone); f++) {
           const y0 = f * FH, y1 = y0 + FH;
@@ -171,16 +190,20 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
           let tile: number = TILE.plain;
           const k = r();
           if (f === 0 && shops) tile = k < 0.4 ? TILE.shopA : k < 0.72 ? TILE.shopB : TILE.shopOpen;
+          else if (f === 0 && entry) tile = TILE.gate;
           else if (stair) tile = TILE.lattice;
           else if (!blank) tile = k < 0.5 ? colBase : k < 0.62 ? TILE.plain : k < 0.7 ? TILE.curtain : k < 0.78 ? TILE.patched : k < 0.84 ? TILE.cracked : k < 0.88 && f > 0 ? TILE.broken : k < 0.93 ? TILE.shutter : TILE.twin;
           const balcony = near && away < 34 && street && f > 0 && bays > 1 && b % 2 === (i + 1) % 2 && r() < 0.8;
-          if (balcony) tile = TILE.door;
-          q.wall(c, a, y0, y1, tile, t, f === 0 ? 0.68 : 1);
+          if (balcony) tile = TILE.door; if (rough && tile === TILE.plain) tile = TILE.block;
+          q.sk = skin + r() * 0.98; q.wall(c, a, y0, y1, tile, tile === TILE.block ? [0.95, 0.93, 0.9] : W, f === 0 ? 0.8 : 1); q.sk = 0;
+          const glazed = tile === TILE.curtain || tile === TILE.twin || tile === TILE.shutter, dir = Math.atan2(nx, nz);
+          if (near2 && detail && glazed && street && hoods) { const u: P = [(c[0] - a[0]) / (L / bays), (c[1] - a[1]) / (L / bays)], hw = ((L / bays) * (tile === TILE.twin ? 0.8 : 0.56)) / 2; q.box((a[0] + c[0]) / 2 + nx * 0.2, (a[1] + c[1]) / 2 + nz * 0.2, u, hw, 0.2, y1 - 0.62, y1 - 0.53, bandC); }
+          if (near2 && f > 0 && glazed && r() < (street ? 0.16 : 0.1)) out.bits.push({ kind: 'ac', x: c[0] + (a[0] - c[0]) * 0.1 + nx * 0.02, y: y0 + 0.62, z: c[1] + (a[1] - c[1]) * 0.1 + nz * 0.02, h: dir, s: [1, 1, 1] });
           if (balcony) {
-            const ax: P = [(c[0] - a[0]) / (L / bays), (c[1] - a[1]) / (L / bays)], bw = L / bays / 2 - 0.12, d = 0.55, ox = (a[0] + c[0]) / 2 + nx * d, oz = (a[1] + c[1]) / 2 + nz * d, w: RGB = [t[0] * 0.98, t[1] * 0.98, t[2] * 0.98];
+            const ax: P = [(c[0] - a[0]) / (L / bays), (c[1] - a[1]) / (L / bays)], bw = L / bays / 2 - 0.12, d = 0.55, ox = (a[0] + c[0]) / 2 + nx * d, oz = (a[1] + c[1]) / 2 + nz * d, w: RGB = clad ? [front[0] * 1.1, front[1] * 1.1, front[2] * 1.1] : [1, 0.97, 0.9];
             q.box(ox, oz, ax, bw, d, y0 - 0.14, y0 + 0.02, w, TILE.plain); sh.flat([[ox - ax[0] * bw - nx * d, oz - ax[1] * bw - nz * d], [ox + ax[0] * bw - nx * d, oz + ax[1] * bw - nz * d], [ox + ax[0] * bw + nx * d, oz + ax[1] * bw + nz * d], [ox - ax[0] * bw + nx * d, oz - ax[1] * bw + nz * d]], y0 + 0.02, TILE.plain, w); sh.wall([ox + ax[0] * bw + nx * d, oz + ax[1] * bw + nz * d], [ox - ax[0] * bw + nx * d, oz - ax[1] * bw + nz * d], y0 - 0.14, y0 + 0.95, TILE.plain, w);
-            q.box(ox + nx * d, oz + nz * d, ax, bw, 0.05, y0 + 0.02, y0 + 0.95, w, TILE.plain);
-            if (detail) for (const e of [1, -1]) q.box(ox + ax[0] * bw * e, oz + ax[1] * bw * e, [nx, nz], d, 0.05, y0 + 0.02, y0 + 0.95, w, TILE.plain);
+            if (railed && detail) out.bits.push({ kind: 'rail', x: ox + nx * d, y: y0 + 0.02, z: oz + nz * d, h: Math.atan2(nx, nz), s: [bw * 2, 1, 1] }); else q.box(ox + nx * d, oz + nz * d, ax, bw, 0.05, y0 + 0.02, y0 + 0.95, w, TILE.plain);
+            if (detail && !railed) for (const e of [1, -1]) q.box(ox + ax[0] * bw * e, oz + ax[1] * bw * e, [nx, nz], d, 0.05, y0 + 0.02, y0 + 0.95, w, TILE.plain);
             if (detail && r() < 0.4) { // غسيل منشور
               const cols: RGB[] = [[0.75, 0.24, 0.2], [0.25, 0.42, 0.62], [0.95, 0.93, 0.88], [0.86, 0.66, 0.24], [0.33, 0.55, 0.42]];
               for (let e = 0; e < 4; e++) { const u = -bw + 0.35 + e * ((bw * 2 - 0.5) / 4), X = ox + nx * (d + 0.09) + ax[0] * u, Z = oz + nz * (d + 0.09) + ax[1] * u; q.wall([X + ax[0] * 0.42, Z + ax[1] * 0.42], [X, Z], y0 + 0.35 + r() * 0.2, y0 + 1.0, TILE.plain, pick(r, cols)); }
@@ -196,26 +219,32 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
         s.tri(A3, B3, [B3[0]!, y + hgt, B3[2]!], [0, v1 - 0.125], [1, v1 - 0.125], [1, v1], [1, 1, 1]); s.tri(A3, [B3[0]!, y + hgt, B3[2]!], [A3[0]!, y + hgt, A3[2]!], [0, v1 - 0.125], [1, v1], [0, v1], [1, 1, 1]);
         if (r() < 0.6) out.awnings.push({ x: (a[0] + c[0]) / 2 + nx * 0.75, y: FH - 0.62, z: (a[1] + c[1]) / 2 + nz * 0.75, h: Math.atan2(nx, nz), w: wL });
       }
-      if (frame) for (let b = 0; b < bays; b++) { const a = at(b); q.box(a[0] - nx * 0.2, a[1] - nz * 0.2, [nx, nz], 0.19, 0.19, cutFrom * FH, top, [0.9, 0.87, 0.82]); sh.wall([a[0] - 0.19, a[1] - 0.19], [a[0] + 0.19, a[1] + 0.19], cutFrom * FH, top, TILE.plain, t); }
+      if (frame) for (let b = 0; b < bays; b++) { const a = at(b); q.box(a[0] - nx * 0.2, a[1] - nz * 0.2, [nx, nz], 0.19, 0.19, cutFrom * FH, top, [1.05, 1.02, 0.95]); sh.wall([a[0] - 0.19, a[1] - 0.19], [a[0] + 0.19, a[1] + 0.19], cutFrom * FH, top, TILE.plain, t); }
       if (cutFrom > 0) sh.wall(p1, p0, 0, cutFrom * FH + (frame ? 0 : 0.85), TILE.plain, t);
+      if (near2 && L > 1.5 && !hidden) { // أحزمة الطوابق وماسورة تصريف
+        const whole = torn && (i === torn.i || i === torn.prev) ? torn.from : Math.min(cutFrom, floors); for (let f = 1; f <= whole; f++) if (f < floors || frame) q.band(p1, p0, nx, nz, f * FH - 0.16, f * FH + 0.02, 0.07, bandC);
+        if (!frame && !torn && r() < 0.55) { const k = 0.35 / L; out.bits.push({ kind: 'pipe', x: p0[0] + (p1[0] - p0[0]) * k + nx * 0.09, y: 0, z: p0[1] + (p1[1] - p0[1]) * k + nz * 0.09, h: Math.atan2(nx, nz), s: [1, top, 1] }); }
+      }
       // سترة السطح
-      if (!frame) { const pr = 0.85, p0 = torn && i === torn.i ? at(torn.kn) : poly[i]!, p1 = torn && i === torn.prev ? at(bays - torn.kp) : poly[(i + 1) % poly.length]!; q.wall(p1, p0, top, top + pr, TILE.plain, t); q.wall([p0[0] - nx * 0.18, p0[1] - nz * 0.18], [p1[0] - nx * 0.18, p1[1] - nz * 0.18], top, top + pr, TILE.plain, [t[0] * 0.8, t[1] * 0.8, t[2] * 0.8]); q.flat([p0, p1, [p1[0] - nx * 0.18, p1[1] - nz * 0.18], [p0[0] - nx * 0.18, p0[1] - nz * 0.18]], top + pr, TILE.roof, t); }
+      if (!frame) { const pr = 0.85, p0 = torn && i === torn.i ? at(torn.kn) : poly[i]!, p1 = torn && i === torn.prev ? at(bays - torn.kp) : poly[(i + 1) % poly.length]!; q.sk = skin === SKIN.dado ? SKIN.paint : skin; q.wall(p1, p0, top, top + pr, TILE.plain, W); q.sk = 0; if (near2 && !hidden) q.band(p1, p0, nx, nz, top + pr - 0.12, top + pr + 0.03, 0.09, bandC); q.wall([p0[0] - nx * 0.18, p0[1] - nz * 0.18], [p1[0] - nx * 0.18, p1[1] - nz * 0.18], top, top + pr, TILE.plain, [t[0] * 0.8, t[1] * 0.8, t[2] * 0.8]); q.flat([p0, p1, [p1[0] - nx * 0.18, p1[1] - nz * 0.18], [p0[0] - nx * 0.18, p0[1] - nz * 0.18]], top + pr, TILE.roof, t); }
     }
     if (frame) for (let f = Math.max(1, cutFrom); f <= floors; f++) slab(poly, f * FH - 0.24, f * FH);
     else {
       q.flat(open, top + 0.02, TILE.roof, t); sh.flat(open, top + 0.02, TILE.roof, t);
+      if (near2 && !torn && r() < 0.5) for (const c of poly.filter((_, i) => i % (poly.length > 6 ? 2 : 1) === 0)) { const dx = cx - c[0], dz = cz - c[1], l = Math.hypot(dx, dz) || 1; out.bits.push({ kind: 'rebar', x: c[0] + (dx / l) * 0.42, y: top, z: c[1] + (dz / l) * 0.42, h: Math.atan2(dx, dz), s: [1, 0.8 + r() * 0.5, 1] }); }
       if (near) {
         if (!torn && A > 80 && r() < 0.6) { const e = poly[1]!, d = Math.hypot(e[0] - poly[0]![0], e[1] - poly[0]![1]) || 1; const v: P = [(e[0] - poly[0]![0]) / d, (e[1] - poly[0]![1]) / d]; q.box(cx, cz, v, 1.7, 1.5, top, top + 2.5, t, r() < 0.5 ? TILE.lattice : TILE.plain); sh.box(cx, cz, v, 1.7, 1.5, top, top + 2.5, t, TILE.plain); }
         out.roofs.push({ x: cx + (poly[0]![0] - cx) * 0.55, y: top, z: cz + (poly[0]![1] - cz) * 0.55, r: Math.sqrt(A) / 2 });
       }
     }
-    function slab(p: P[], y0: number, y1: number) { const c: RGB = [0.92, 0.89, 0.84]; for (let i = 0; i < p.length; i++) q.wall(p[(i + 1) % p.length]!, p[i]!, y0, y1, TILE.roof, c); q.flat(p, y1, TILE.roof, c); sh.flat(p, y1, TILE.roof, c); q.flat(p, y0, TILE.roof, [0.5, 0.47, 0.43], false); }
+    function slab(p: P[], y0: number, y1: number) { const c: RGB = [1.05, 1.02, 0.95], keep = q.sk; q.sk = SKIN.cast; for (let i = 0; i < p.length; i++) q.wall(p[(i + 1) % p.length]!, p[i]!, y0, y1, TILE.roof, c); q.flat(p, y1, TILE.roof, c); sh.flat(p, y1, TILE.roof, c); q.flat(p, y0, TILE.roof, [0.5, 0.47, 0.43], false); q.sk = keep; }
   }
 
-  const mat = weather(new THREE.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: 0.94, ...(lit && { emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: 1.1 }) }), { size: 7, amount: 0.75, bump: detail ? 0.026 : 0, dust: 0.55 }), sm = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75, vertexColors: true });
+  const mat = facadeSkin(weather(new THREE.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: 0.94, ...(lit && { emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: 1.1 }) }), { size: 7, amount: 0.62, bump: detail ? 0.026 : 0, dust: 0.5 }), sun, detail), sm = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75, vertexColors: true });
   for (const q of chunks.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), mat); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   for (const q of casts.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), castOnly); m.castShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
-  const fm = mat.clone(); fm.onBeforeCompile = mat.onBeforeCompile; fm.customProgramCacheKey = mat.customProgramCacheKey; fm.map = farWall(facade); if (lit) fm.emissiveMap = farWall(lit);
+  out.material = mat;
+  const fm = facadeSkin(weather(new THREE.MeshStandardMaterial({ map: farWall(facade), vertexColors: true, roughness: 0.94, ...(lit && { emissiveMap: farWall(lit), emissive: 0xffffff, emissiveIntensity: 1.1 }) }), { size: 7, amount: 0.62, dust: 0.5, bump: 0 }), sun, false, true);
   for (const q of farQ.values()) { const m = new THREE.Mesh(q.geometry(), fm); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   if (signQ.pos.length) { const m = new THREE.Mesh(signQ.geometry(), sm); m.matrixAutoUpdate = false; out.group.add(m); }
   return out;

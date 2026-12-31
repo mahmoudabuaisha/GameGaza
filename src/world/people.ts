@@ -130,7 +130,7 @@ else if(vK.x>8.5){ float o=(vP.y>1.02?(vP.y-1.02)*.2:0.)+.006; if(f>.5&&ax<o&&vP
     const depth = new THREE.MeshDepthMaterial(); depth.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}`).replace('#include <begin_vertex>', 'Rig rg=rig(limb,iAnim,iDye); vec3 transformed=pose(position,rg,limb,iAnim);'); };
     for (const look of LOOKS) {
       const full = figure(look, vestColor), n = look === 'abuAbed' || look === 'umKhalil' ? 1 : look.startsWith('crew') ? 6 : cap;
-      for (const [g, bag] of [[full, this.meshes], ...(n === cap ? [[coarse(full, 0.068), this.lows]] : [])] as [THREE.BufferGeometry, typeof this.meshes][]) {
+      for (const [g, bag] of [[full, this.meshes], ...(n === cap ? [[coarse(full, 0.08), this.lows]] : [])] as [THREE.BufferGeometry, typeof this.meshes][]) {
       const near = bag === this.meshes, ls = near && shadows ? lightShadow(g, coarse(full, 0.08)) : null, geo = ls?.geometry ?? g, mesh = new THREE.InstancedMesh(geo, mat, n); ls?.bind(mesh); mesh.customDepthMaterial = depth;
       const anim = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), dye = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       geo.setAttribute('iAnim', anim); geo.setAttribute('iDye', dye);

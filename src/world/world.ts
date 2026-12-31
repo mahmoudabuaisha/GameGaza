@@ -10,6 +10,7 @@ import type { TrailerId, VehicleId } from '../data/vehicles';
 import type { Tier } from '../core/quality';
 import type { Pothole } from '../vehicles/physics';
 import { makeBuildings, type Clear } from './buildings';
+import { makeCovers, makeKerbs, makeWalls } from './kerbs';
 import { makeGround } from './ground';
 import { purge } from './build';
 import { buildLandmark, type Landmark, type LandmarkType } from './landmarks';
@@ -91,23 +92,26 @@ export class World {
     clears.push({ x: lm[0], z: lm[1], r: level.landmark.radius });
 
     this.group.add(makeGround(this.roads, tier.texture, th.sand, wet, tier.detail));
-    const built = makeBuildings(map, this.roads, clears, level.seed, facades(tier.texture * 2), signs(FONT), tier.detail, th, (x, z) => this.path.project(x, z).d, this.night ? windowsLit(tier.texture) : null, (x, z) => this.shore(x, z) > 12);
+    const built = makeBuildings(map, this.roads, clears, level.seed, facades(tier.texture * 2), signs(FONT), tier.detail, th, (x, z) => this.path.project(x, z).d, this.night ? windowsLit(tier.texture) : null, (x, z) => this.shore(x, z) > 12, dir);
     this.blocks = built.group;
     this.group.add(built.group);
 
     // ---- الأدوات والنباتات
     const I = this.props, { m: matte } = defineProps(I), pane = new THREE.MeshStandardMaterial({ color: 0x27343a, roughness: 0.15, metalness: 0.3 });
-    for (const kind of ['sedan', 'van'] as const) { const m = trafficModel(kind); I.define(`p_${kind}`, m.body, matte, 120, trafficModel(kind, true, false, true).body); I.define(`g_${kind}`, m.glass, pane, 120); }
+    for (const kind of ['sedan', 'van'] as const) { const m = trafficModel(kind); I.define(`p_${kind}`, m.body, matte, 95, trafficModel(kind, true, false, true).body); I.define(`g_${kind}`, m.glass, pane, 95); }
     for (const b of built.roofs) {
       if (r() < 0.75) for (let i = 0; i < 1 + Math.floor(r() * 3); i++) I.put('tank', b.x + (i - 1) * 1.25, b.y, b.z + (r() - 0.5), r() * 6, 1, pick(r, [0x23211f, 0x2b5f93, 0xd9d6cc, 0x23211f]));
       if (r() < (this.night ? 0.6 : 0.35) && b.r > 4.5) I.put('solar', b.x + 1, b.y, b.z + 2.6, 0);
       if (r() < 0.4) I.put('dish', b.x - 1.8, b.y, b.z - 1.5, r() * 6);
     }
+    for (const b of built.bits) I.put(b.kind, b.x, b.y, b.z, b.h, b.s);
     for (const a of built.awnings) I.put('awning', a.x, a.y, a.z, a.h, [a.w * 0.96, 1, 1], pick(r, [0xb5402f, 0x2f7d5f, 0xd9b04a, 0x3f6f9c, 0xd8d0bd]));
     for (const q of built.rubble) { I.put('rubble', q.x, 0, q.z, r() * 6, q.s); I.put('skirt', q.x, 0.05, q.z, r() * 6, q.s * 9.5); }
     const busy = (x: number, z: number, m = 0) => clears.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + m);
     const inside = (x: number, z: number) => built.polys.some((q) => { let c2 = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i]!, b = q[j]!; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c2 = !c2; } return c2 || Math.hypot(q[0]![0] - x, q[0]![1] - z) < 4; });
     this.life(r, busy, inside, clears);
+    { const kerbs = makeKerbs(this.roads, level.seed, 0.25 + th.ruin * 1.6, wet), covers = makeCovers(this.roads, level.seed); for (const m of [kerbs, covers]) if (m) this.group.add(m); }
+    const yard = makeWalls(this.roads, level.seed, th.walls, busy, inside, tier.shadow > 0), walled = new Set(yard.lines.map((q) => `${Math.round(q.x / 3)},${Math.round(q.z / 3)}`)), onWall = (x: number, z: number) => { for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (walled.has(`${Math.round(x / 3) + a},${Math.round(z / 3) + b}`)) return true; return false; }; if (yard.mesh) this.group.add(yard.mesh);
     const wires: number[] = [];
     this.roads.edges.forEach((e, ei) => {
       const p = new Path(e.pts); let last: P | null = null;
@@ -139,7 +143,7 @@ export class World {
     const bx = this.roads.nodes.map((n) => n[0]), bz = this.roads.nodes.map((n) => n[1]);
     for (let x = Math.min(...bx); x < Math.max(...bx); x += 9) for (let z = Math.min(...bz); z < Math.max(...bz); z += 9) {
       const X = x + r() * 5, Z = z + r() * 5, d = this.roads.nearest(X, Z, true)!, k = r();
-      if (d.d < 5.5 || d.d > 78 || (k > 0.62 && th.tents < 0.7) || (this.coast.length > 0 && this.shore(X, Z) < 9) || busy(X, Z, 1) || inside(X, Z) || inside(X + 3, Z) || inside(X - 3, Z) || inside(X, Z + 3) || inside(X, Z - 3)) continue;
+      if (d.d < 5.5 || d.d > 78 || onWall(X, Z) || (k > 0.62 && th.tents < 0.7) || (this.coast.length > 0 && this.shore(X, Z) < 9) || busy(X, Z, 1) || inside(X, Z) || inside(X + 3, Z) || inside(X - 3, Z) || inside(X, Z + 3) || inside(X, Z - 3)) continue;
       const cell = Math.sin(Math.floor(X / 34) * 12.9 + Math.floor(Z / 34) * 78.2) * 0.5 + 0.5, h = Math.atan2(d.dx, d.dz);
       const farm = th.fields && Math.sin(Math.floor(X / 40) * 7.7 + Math.floor(Z / 40) * 31.3) * 0.5 + 0.5 < th.fields;
       if (farm && cell >= th.tents) { if (d.d > 7) I.put('field', x + 4.5, 0.03, z + 4.5, 0); if (k < 0.06) { I.put('treeTrunk', X, 0, Z, 0, 0.8); I.put('treeLeaf', X, 0, Z, 0, 0.8); } }
