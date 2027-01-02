@@ -50,9 +50,9 @@ type Tab = 'vehicle' | 'trailer' | 'upgrade';
 const PRIORITY: Record<Family['priority'], string> = { '': '', elder: tr('كبير بالسن', 'older person'), pregnant: tr('حامل', 'pregnant'), mobility: tr('صعوبة حركة', 'limited mobility') };
 
 export class UI {
-  dragging = false; inZone = false; private tab: Tab = 'vehicle'; private eye: { vehicle: VehicleId; trailer: TrailerId } = { vehicle: 'pickup', trailer: 'open' };
-  private root: HTMLElement; private game: Game | null = null; private sayT = 0; private who: Speaker | null = null; private map!: CanvasRenderingContext2D; private mapT = 0; private mapW = 0; private lastGuide = ''; private loadBuilt = false; private countT = 0;
-  constructor(root: HTMLElement, private save: Save, private sound: Sound) {
+  dragging = false; inZone = false; protected tab: Tab = 'vehicle'; protected eye: { vehicle: VehicleId; trailer: TrailerId } = { vehicle: 'pickup', trailer: 'open' };
+  protected root: HTMLElement; protected game: Game | null = null; protected sayT = 0; protected who: Speaker | null = null; protected map!: CanvasRenderingContext2D; protected mapT = 0; protected mapW = 0; protected lastGuide = ''; protected loadBuilt = false; protected countT = 0;
+  constructor(root: HTMLElement, protected save: Save, protected sound: Sound) {
     this.root = root;
     root.innerHTML = `
 <section class="screen load" data-s="boot"><div class="bootbox"><h1>${BRAND.game}</h1><p id="bootmsg">${tr('بنحمّل المقطورة…', 'Loading the trailer…')}</p><div class="tapebar" role="progressbar" aria-label="${tr('التحميل', 'Loading')}"><i id="bootbar"></i></div></div></section>
@@ -94,7 +94,7 @@ export class UI {
     if (BRAND.donate || BRAND.site) $('#links').innerHTML = [BRAND.site && `<a class="slip" href="${BRAND.site}" target="_blank" rel="noopener">${tr('موقع', 'Website:')} ${BRAND.org}</a>`, BRAND.donate && `<a class="slip" href="${BRAND.donate}" target="_blank" rel="noopener">${tr('تبرّع', 'Donate')}</a>`].filter(Boolean).join('');
     const dlg = $<HTMLDialogElement>('#dlg'); dialogShim(dlg); dlg.addEventListener('close', () => { if (this.back?.isConnected && this.back.getClientRects().length) this.back.focus({ preventScroll: true }); this.back = null; if (this.game?.paused) this.game.togglePause(); });
   }
-  private parcelPic(k: Rule, i: number) {
+  protected parcelPic(k: Rule, i: number) {
     const big = k === 'large', x = big ? 6 : 12, w = big ? 44 : 32, h = big ? 34 : 25, y = 46 - h, c = 28, line = 'fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"';
     const bottle = `<path d="M${c - 5} ${y + 7}h10v3l3 4v13h-16v-13l3-4z" fill="#fff"/><path d="M${c - 8} ${y + 18}h16v5h-16z" fill="#7fb4d8"/>`;
     const mark = k === 'infant' ? bottle : k === 'young' || k === 'older' ? `${bottle}<text x="${c}" y="${y + 20}" text-anchor="middle" font-size="13" font-weight="700" fill="#12262a">${i + 1}</text>`
@@ -103,7 +103,7 @@ export class UI {
       : `<rect x="${c - 8}" y="${y + 9}" width="16" height="11" fill="#fff"/><rect x="${c - 5}" y="${y + 12}" width="10" height="2.500" fill="#0f6d67"/>`;
     return `<svg viewBox="0 0 56 52" aria-hidden="true"><path d="M${x} ${y}h${w}v${h}h-${w}z" fill="#c4965f"/><path d="M${x} ${y}h${w}v6h-${w}z" fill="#a97c48"/><path d="M${c - 4} ${y}h8v${h}h-8z" fill="#e6d2a8"/>${mark}</svg>`;
   }
-  private parcels(aid: AidType) { $('#parcels').innerHTML = (AID[aid].parcels as readonly ParcelSpec[]).map((q, i) => `<button class="parcel p-${q.rule}" data-a="give" data-k="${q.rule}"><span class="pic">${this.parcelPic(q.rule, i)}</span><span><b>${q.name}</b><small>${q.hint}</small></span><kbd>${i + 1}</kbd></button>`).join(''); }
+  protected parcels(aid: AidType) { $('#parcels').innerHTML = (AID[aid].parcels as readonly ParcelSpec[]).map((q, i) => `<button class="parcel p-${q.rule}" data-a="give" data-k="${q.rule}"><span class="pic">${this.parcelPic(q.rule, i)}</span><span><b>${q.name}</b><small>${q.hint}</small></span><kbd>${i + 1}</kbd></button>`).join(''); }
   attach(g: Game) { this.game = g; g.input.bind($('#pads')); }
   progress(p: number, msg?: string) { $('#bootbar').style.transform = `scaleX(${p})`; if (msg) $('#bootmsg').textContent = msg; }
 
@@ -129,7 +129,7 @@ export class UI {
     const f = this.root.querySelector<HTMLElement>('.screen.on .tape:not([disabled])'); if (s !== 'drive' && s !== 'serve') f?.focus({ preventScroll: true });
   }
   // ---- دفتر المهمات وورقة المهمة
-  private book() {
+  protected book() {
     this.line ??= this.game!.level.line; const S = this.save, cur = this.line;
     const stars = (id: MissionId) => { const r = S.stars[id]; return `<span class="ms" role="img" aria-label="${r ? tr(`${r.stars} من 3 نجوم`, `${r.stars} of 3 stars`) : tr('لسا ما انلعبت', 'not played yet')}">${[1, 2, 3].map((i) => `<i class="${r && i <= r.stars ? 'on' : ''}">${icon.star}</i>`).join('')}</span>`; };
     const row = (id: MissionId) => { const m = MISSIONS[id], open = unlocked(id, S), quick = id.startsWith('quick-'), hard = id.startsWith('hard-'); return `<li><button class="mrow" data-a="mission" data-k="${id}" ${open ? '' : 'disabled'}><span><b>${m.title}</b><small>${quick ? `<em>${tr('سريعة', 'Quick')}</em> ` : hard ? `<em>${tr('أيام صعبة', 'Hard days')}</em> ` : ''}${open ? m.note : quick ? tr('بتفتح بعد أول توصيلة بالخط', 'Opens after your first delivery on this line') : hard ? tr('بتفتح بعد أول توصيلة بالرمال', 'Opens after your first delivery in Al-Rimal') : lineOpen(m.line, S) ? tr('خلّص اللي قبلها', 'Finish the one before it') : tr('الخط لسا مسكّر', 'This line is still closed')}</small></span>${open ? stars(id) : icon.lock}</button></li>`; };
@@ -141,15 +141,15 @@ export class UI {
     $('#book .lines .on').scrollIntoView({ block: 'nearest' });
   }
   /** دفتر الأيام: كل صفحة أزمة موثّقة بتاريخها ومصدرها، وبعضها مهمة تُلعب. */
-  private page = '';
-  private diary() {
+  protected page = '';
+  protected diary() {
     const open = 'rimal-1' in this.save.stars;
     $('#diary').innerHTML = `<header><div><h2>${tr('دفتر الأيام الصعبة', 'The hard days diary')}</h2><p>${tr('إشي مرّ عالناس فعلًا، بتاريخه ومصدره. العائلات والمواقع باللعبة من الخيال.', 'What people really lived through, dated and sourced. The families and places in the game are invented.')}</p></div></header><ol class="days">${DIARY.map((d) => {
       const on = d.id === this.page, r = d.mission && this.save.stars[d.mission];
       return `<li class="${on ? 'on' : ''}"><button data-a="page" data-k="${d.id}" aria-expanded="${on}"><b>${d.title}</b><span>${d.fig}</span></button>${on ? `<div class="day"><p>${d.text}</p><p class="life">${d.life}</p><p class="src"><a href="${d.url}" target="_blank" rel="noopener noreferrer">${d.source}</a></p>${d.mission ? `<button class="slip go" data-a="mission" data-k="${d.mission}" ${open ? '' : 'disabled'}>${open ? `${tr('العب:', 'Play:')} ${MISSIONS[d.mission].title}${r ? ` (${starsText(r.stars)})` : ''}` : tr('المهمة بتفتح بعد أول توصيلة بالرمال', 'The mission opens after your first delivery in Al-Rimal')}</button>` : ''}</div>` : ''}</li>`; }).join('')}</ol>`;
   }
-  private strip(cur: LineId) { return stripMap(cur, (l) => lineOpen(l, this.save), `${tr('خريطة قطاع غزة، والخط المختار', 'Map of the Gaza Strip, selected line:')} ${LINES[cur].name}`, tr('البحر المتوسط', 'Mediterranean')); }
-  private paper(g: Game) {
+  protected strip(cur: LineId) { return stripMap(cur, (l) => lineOpen(l, this.save), `${tr('خريطة قطاع غزة، والخط المختار', 'Map of the Gaza Strip, selected line:')} ${LINES[cur].name}`, tr('البحر المتوسط', 'Mediterranean')); }
+  protected paper(g: Game) {
     const L = g.level, m = MISSIONS[L.id as MissionId], A = AID[L.aid], opt = (id: string, name: string, cur: string, more = '') => `<option value="${id}" ${id === cur ? 'selected' : ''}>${name}${more}</option>`;
     $('#paper').innerHTML = `<header><div><h2 id="mt">${m.title}</h2><p>${LINES[L.line].name}${comma}${tr('من مخزن', 'from the depot of')} ${BRAND.org}</p></div></header>
   <dl><div><dt>${tr('الوجهة', 'To')}</dt><dd>${L.stops.map((q) => q.name).join(tr('، وبعدها ', ', then '))}</dd></div><div><dt>${tr('العائلات', 'Families')}</dt><dd>${fams(L.families)}</dd></div><div><dt>${tr('المعونة', 'Aid')}</dt><dd>${A.name}<small>${A.effect}</small></dd></div><div><dt>${tr('الظرف', 'Conditions')}</dt><dd>${m.note}${this.hazards(L)}</dd></div>
@@ -161,15 +161,15 @@ export class UI {
     $<HTMLSelectElement>('#pt').onchange = (e) => { g.equip(g.vehicleId, (e.target as HTMLSelectElement).value as TrailerId); g.resetRun(); fit(); }; fit();
   }
   /** ملصقات الظرف الخاص: مطر، ليل، طين، طريق مغلق، قافلة. */
-  private hazards(L: Game['level']) {
+  protected hazards(L: Game['level']) {
     const t = [L.weather === 'rain' && tr('مطر: الفرامل أبطأ', 'Rain: brakes are slower'), L.timeOfDay === 'night' && tr('سواقة ليلية', 'Night driving'), L.mud > 0 && tr('طين عالطريق', 'Mud on the road'), L.closed.length > 0 && tr('شارع مسكّر', 'Road closed'), L.fuel && tr('السولار محسوب', 'Diesel is rationed'), L.signal && tr('الاتصالات بتقطع', 'Signal drops out'), L.moving && tr('نازحين عالطريق', 'Families on the move'), L.convoy && tr('قافلة من مركبتين', 'Convoy of two'), L.stops.length > 2 && tr(`${L.stops.length} محطات`, `${L.stops.length} stops`)].filter(Boolean);
     return t.length ? `<span class="hz">${t.map((x) => `<i>${x}</i>`).join('')}</span>` : '';
   }
-  private extra(g: Game) {
+  protected extra(g: Game) {
     $('#extra').innerHTML = `<header><div><h2>${tr('رحلة تكميلية', 'Follow-up trip')}</h2><p>${tr('ورقة تعويض من المخزن', 'Replacement slip from the depot')}</p></div></header><p class="lead2">${tr('هاي الأصناف تعبت بالطريق، وجهّزنا بدلها. نصيب العائلات محفوظ.', 'These items had a rough ride, so we packed replacements. Every family still gets their full share.')}</p><ul class="lost">${g.losses.map(([k, n]) => `<li><span class="gp gp-${k}"></span><b>${ITEMS[k].name}</b><i>${n}</i></li>`).join('')}</ul><p>${tr('المشوار قصير، وبيبدأ من نقطة تعبئة قريبة. إذا راح حمّودة لحاله بياخد وقت أطول.', 'It is a short run from a nearby loading point. If Hamouda goes on his own it takes longer.')}</p>`;
   }
   // ---- الكراج
-  private garage() {
+  protected garage() {
     const S = this.save, tabs: [Tab, string][] = [['vehicle', tr('المركبات', 'Vehicles')], ['trailer', tr('المقطورات', 'Trailers')], ['upgrade', tr('الترقيات', 'Upgrades')]], bar = (n: string, v: number) => `<div class="st"><span>${n}</span><i style="--v:${Math.min(1, Math.max(0.06, v))}"></i></div>`;
     let body = '', act = '';
     if (this.tab === 'upgrade') body = `<ul class="ups">${(Object.keys(UPGRADES) as UpgradeId[]).map((k) => { const n = S.upgrades[k], p = UPGRADE_PRICES[n]; return `<li><span><b>${UPGRADES[k].name}</b><small>${UPGRADES[k].note}</small><span class="pips" role="img" aria-label="${tr(`المستوى ${n} من 3`, `Level ${n} of 3`)}">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span></span>${p === undefined ? `<em>${tr('مكتملة', 'Complete')}</em>` : `<button class="slip" data-a="upgrade" data-k="${k}" ${S.points < p ? 'disabled' : ''} aria-label="${tr(`رقّي ${UPGRADES[k].name} بـ ${p} نقطة`, `Upgrade ${UPGRADES[k].name} for ${p} points`)}">${tr(`${p} نقطة`, `${p} points`)}</button>`}</li>`; }).join('')}</ul>`;
@@ -184,10 +184,10 @@ export class UI {
     if (!act) $('#garage .act').style.gridTemplateColumns = '1fr';
     $('#garage .glist [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
-  private refocus(sel: string) { document.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true }); }
-  private lookAt(g: Game, k: string) { if (this.tab === 'vehicle') this.eye.vehicle = k as VehicleId; else this.eye.trailer = k as TrailerId; g.preview(this.eye.vehicle, this.eye.trailer); this.garage(); this.refocus(`#garage [data-k="${k}"][data-a=look]`); }
-  private take(g: Game) { if (this.tab === 'upgrade') return; const T = this.tab, good = { type: T, id: this.eye[T] } as Good; if (priceOf(good, this.save) !== null) { this.purchase(g, good); return; } Object.assign(this.save.pick, { [T]: this.eye[T] }); writeSave(this.save); this.garage(); }
-  private purchase(g: Game, good: Good) { if (!buy(good, this.save)) { this.sound.bad(); return; } writeSave(this.save); this.sound.stamp(); this.sound.good(); g.preview(this.eye.vehicle, this.eye.trailer); this.garage(); this.refocus(good.type === 'upgrade' ? `#garage [data-k="${good.id}"]` : '#garage [aria-pressed=true]'); }
+  protected refocus(sel: string) { document.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true }); }
+  protected lookAt(g: Game, k: string) { if (this.tab === 'vehicle') this.eye.vehicle = k as VehicleId; else this.eye.trailer = k as TrailerId; g.preview(this.eye.vehicle, this.eye.trailer); this.garage(); this.refocus(`#garage [data-k="${k}"][data-a=look]`); }
+  protected take(g: Game) { if (this.tab === 'upgrade') return; const T = this.tab, good = { type: T, id: this.eye[T] } as Good; if (priceOf(good, this.save) !== null) { this.purchase(g, good); return; } Object.assign(this.save.pick, { [T]: this.eye[T] }); writeSave(this.save); this.garage(); }
+  protected purchase(g: Game, good: Good) { if (!buy(good, this.save)) { this.sound.bad(); return; } writeSave(this.save); this.sound.stamp(); this.sound.good(); g.preview(this.eye.vehicle, this.eye.trailer); this.garage(); this.refocus(good.type === 'upgrade' ? `#garage [data-k="${good.id}"]` : '#garage [aria-pressed=true]'); }
 
   // ---- التحميل
   loading(g: Game) {
@@ -216,7 +216,7 @@ export class UI {
     $('#loadhelp').textContent = g.allPlaced ? tr('كله محمّل. انقر على أي إشي إذا بدك تنقلها.', 'All loaded. Tap any item to move it.') : g.selected ? tr(`وين نحط ${ITEMS[g.selected.kind].name}؟ انقر على المقطورة أو اسحب.`, `${ITEMS[g.selected.kind].name}: tap or drag to a spot on the trailer.`) : tr('اختار صنف، وبعدين انقر على المقطورة.', 'Pick an item, then tap the trailer.');
     $<HTMLButtonElement>('#go').disabled = !g.allPlaced; $<HTMLButtonElement>('#rot').disabled = !g.selected || ITEMS[g.selected.kind].len < 2; $('#rot').setAttribute('aria-pressed', String(g.rot));
   }
-  private tank(g: Game) {
+  protected tank(g: Game) {
     if (!this.loadBuilt) { this.loadBuilt = true; $('#goods').innerHTML = `<label class="fill"><b>${tr('قديش نعبّي الخزان؟', 'How full should the tank be?')}</b><input type="range" id="fill" min="60" max="100" step="5" value="${Math.round(g.fill * 100)}"><output id="fillv"></output></label>`; $<HTMLInputElement>('#fill').oninput = (e) => g.setFill(+(e.target as HTMLInputElement).value / 100); }
     const l = g.loadInfo, calm = 1 - (l.fluid ?? 0), over = g.weight > g.V.cap; $('#fillv').textContent = tr(`${Math.round(g.fill * 100)}%، يعني ${g.weight} لتر`, `${Math.round(g.fill * 100)}%, which is ${g.weight} litres`); $('#loadhelp').textContent = tr('أقل تعبئة بتكفّي كل العائلات. المليان راكز بس أثقل.', 'Even the lowest fill is enough for every family. Full is steadier but heavier.');
     $('#advice').innerHTML = `<li class="${calm > 0.6 ? 'ok' : 'warn'}">${calm > 0.6 ? tr('✓ الميّ راكزة جوّا الخزان', '✓ The water sits steady') : tr('! في فراغ، والميّ رح تترجرج باللفّات', '! There is a gap, so the water will slosh on bends')}</li><li class="${over ? 'warn' : 'ok'}">${over ? tr(`! أثقل من راحة المركبة (${g.V.cap} كيلو)`, `! More than the vehicle likes (${g.V.cap} kg)`) : tr('✓ الوزن مناسب للمركبة', '✓ The weight suits the vehicle')}</li>`; $<HTMLButtonElement>('#go').disabled = false;
@@ -228,13 +228,13 @@ export class UI {
     const people = Array.from({ length: Math.min(f.size, 10) }, () => icon.person).join('');
     c.innerHTML = `<div class="fam"><header><h2>${f.name}</h2><span>${tr(`${i} من ${n}`, `${i} of ${n}`)}</span></header><div class="ppl" role="img" aria-label="${tr(`${f.size} أفراد`, `${f.size} people`)}"><b>${f.size}</b><span>${tr('عدد الأفراد', 'people at home')}</span><div>${people}</div></div><ul class="tags">${f.infant ? `<li>${icon.baby}${this.game!.level.aid === 'milk' ? tr(`رضيع عمره ${months(f.infant)}`, `Baby, ${months(f.infant)} old`) : tr('عندهم رضيع', 'Has a baby')}</li>` : ''}${f.diabetic ? `<li>${icon.sugar}${tr('مريض سكري', 'Has a diabetic')}</li>` : ''}${f.priority ? `<li class="pri">${icon.cane}${tr('أولوية:', 'Priority:')} ${PRIORITY[f.priority]}</li>` : ''}${!f.infant && !f.diabetic && !f.priority ? `<li class="none">${tr('ما في ملاحظات', 'No notes')}</li>` : ''}</ul><p class="story">${f.story}</p><div class="ct"><i></i></div><div class="seal" aria-hidden="true">${tr('تم التسليم', 'Delivered')}</div></div>`;
   }
-  private lockParcels(v: boolean) { $('#parcels').querySelectorAll<HTMLButtonElement>('.parcel').forEach((b) => (b.disabled = v)); }
+  protected lockParcels(v: boolean) { $('#parcels').querySelectorAll<HTMLButtonElement>('.parcel').forEach((b) => (b.disabled = v)); }
   cardTime(k: number) { const i = this.root.querySelector<HTMLElement>('.ct i'); if (i) { i.parentElement!.style.visibility = k < 0 ? 'hidden' : 'visible'; i.style.transform = `scaleX(${Math.max(0, k)})`; } }
   stamp(ok: boolean, k: Rule, want: Rule) { this.lockParcels(true); const p = $('#parcels'); $(`.p-${want}`, p).classList.add('yes'); if (!ok) $(`.p-${k}`, p).classList.add('no'); $('.seal').textContent = ok ? tr('تم التسليم', 'Delivered') : tr('بدّلناها', 'Swapped'); document.body.classList.add('stamped'); }
   // ---- أثناء القيادة
   flash(k: 'cargo' | 'trust') { const e = $(`#g-${k}`); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); }
   say(who: Speaker, text: string) { const b = $('#bubble'); $('b', b).textContent = SPEAKERS[who]; $('p', b).textContent = text; b.hidden = false; this.who = who; this.sayT = 1.6 + text.length * 0.055; this.placeBubble(); }
-  private placeBubble() {
+  protected placeBubble() {
     const b = $('#bubble'), p = this.who && this.game?.headOf(this.who); b.classList.toggle('dock', !p);
     if (!p) { b.style.transform = ''; return; }
     const w = b.offsetWidth, h = b.offsetHeight, drive = document.body.dataset.state === 'drive', port = innerWidth < innerHeight;
@@ -259,7 +259,7 @@ export class UI {
     if ((this.mapT = (this.mapT + 1) % 2) === 0) this.drawMap(g);
   }
   /** نص درس القيادة حسب الجهاز: لمس، أو لوحة مفاتيح، أو يد تحكم. */
-  private lesson(i: number, pad: boolean) {
+  protected lesson(i: number, pad: boolean) {
     const touch = document.body.classList.contains('touch'), k = (p: string, t: string, c: string) => (pad ? p : touch ? t : c);
     return [
       tr(`دوس بنزين: ${k('RT', 'الزر الكبير', 'السهم لفوق')}`, `Gas: ${k('RT', 'the big button', 'up arrow')}`),
@@ -281,7 +281,7 @@ export class UI {
       move: (m) => { if (g.state === 'drive' && !d.open) return; const scr = d.open ? d : this.root.querySelector<HTMLElement>('.screen.on'); if (scr) moveFocus(scr, m); },
     });
   }
-  private drawMap(g: Game) {
+  protected drawMap(g: Game) {
     const c = this.map, m = g.minimap, px = Math.round(c.canvas.clientWidth * Math.min(2, devicePixelRatio)); if (px && px !== this.mapW) { c.canvas.width = c.canvas.height = this.mapW = px; }
     const S = c.canvas.width, k = S / 230, b = m.body; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S, S); c.fillStyle = 'rgba(18,38,42,.82)'; c.beginPath(); c.arc(S / 2, S / 2, S / 2, 0, 7); c.fill(); c.save(); c.clip();
     c.translate(S / 2, S * 0.62); c.rotate(b.h + Math.PI); c.scale(k, k); c.translate(-b.x, -b.z); c.lineJoin = c.lineCap = 'round';
@@ -306,11 +306,11 @@ ${r.medals.length ? `<ul class="won">${r.medals.map((k) => `<li>${icon.star}<spa
 <blockquote><p>${tr('«', '“')}${quote[1]}${tr('»', '”')}</p><cite>${quote[0]}${tr('، من أهل الحارة', ', a neighbour')}</cite></blockquote>`;
   }
   // ---- النوافذ
-  private open(html: string) { const d = $<HTMLDialogElement>('#dlg'); d.innerHTML = html; if (!d.open) { this.back = document.activeElement as HTMLElement | null; d.showModal(); } return d; }
+  protected open(html: string) { const d = $<HTMLDialogElement>('#dlg'); d.innerHTML = html; if (!d.open) { this.back = document.activeElement as HTMLElement | null; d.showModal(); } return d; }
   pause(on: boolean) { const d = $<HTMLDialogElement>('#dlg'); if (!on) { if (d.open) d.close(); return; } this.open(`<h2>${tr('وقفة شاي', 'Tea break')}</h2><div class="stack"><button class="tape" data-a="close">${tr('كمّل المشوار', 'Keep driving')}</button><button class="slip" data-a="recover">${tr('رجّعني عالطريق', 'Put me back on the road')}</button><button class="slip" data-a="restart">${tr('ابدأ من الأول', 'Start over')}</button><button class="slip" data-a="menu">${tr('القائمة الرئيسية', 'Main menu')}</button></div><div class="mini">${this.toggles()}</div>`); this.wire(d); }
-  private toggles() { const s = this.save.settings; return `<label><input type="checkbox" data-k="music" ${s.music ? 'checked' : ''}><span>${tr('موسيقى', 'Music')}</span></label><label><input type="checkbox" data-k="sfx" ${s.sfx ? 'checked' : ''}><span>${tr('مؤثرات', 'Sound effects')}</span></label>`; }
-  private sliders() { const s = this.save.settings, q = (k: string, n: string, v: number, a: number, z: number) => `<label class="sl"><span>${n}</span><input type="range" data-k="${k}" min="${a}" max="${z}" step="10" value="${Math.round(v * 100)}"></label>`; return `<div class="sls">${q('musicVol', tr('علوّ الموسيقى', 'Music volume'), s.musicVol, 0, 100)}${q('sfxVol', tr('علوّ المؤثرات', 'Effects volume'), s.sfxVol, 0, 100)}${q('steer', tr('حساسية المقود', 'Steering sensitivity'), s.steer, 60, 140)}</div>`; }
-  private wire(d: HTMLElement) {
+  protected toggles() { const s = this.save.settings; return `<label><input type="checkbox" data-k="music" ${s.music ? 'checked' : ''}><span>${tr('موسيقى', 'Music')}</span></label><label><input type="checkbox" data-k="sfx" ${s.sfx ? 'checked' : ''}><span>${tr('مؤثرات', 'Sound effects')}</span></label>`; }
+  protected sliders() { const s = this.save.settings, q = (k: string, n: string, v: number, a: number, z: number) => `<label class="sl"><span>${n}</span><input type="range" data-k="${k}" min="${a}" max="${z}" step="10" value="${Math.round(v * 100)}"></label>`; return `<div class="sls">${q('musicVol', tr('علوّ الموسيقى', 'Music volume'), s.musicVol, 0, 100)}${q('sfxVol', tr('علوّ المؤثرات', 'Effects volume'), s.sfxVol, 0, 100)}${q('steer', tr('حساسية المقود', 'Steering sensitivity'), s.steer, 60, 140)}</div>`; }
+  protected wire(d: HTMLElement) {
     d.onchange = (e) => {
       const t = e.target as HTMLInputElement, s = this.save.settings, k = t.dataset.k ?? t.name;
       if (k === 'music') s.music = this.sound.musicOn = t.checked; if (k === 'sfx') s.sfx = this.sound.sfxOn = t.checked; if (k === 'swap') { s.swap = t.checked; document.body.classList.toggle('swap', s.swap); }
@@ -319,15 +319,15 @@ ${r.medals.length ? `<ul class="won">${r.medals.map((k) => `<li>${icon.star}<spa
       this.sound.apply(); writeSave(this.save);
     };
   }
-  private settings() {
+  protected settings() {
     const s = this.save.settings, r = <T extends string>(name: string, cur: T, o: [T, string, string?][]) => o.map(([v, t, n]) => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}><span><b>${t}</b>${n ? `<small>${n}</small>` : ''}</span></label>`).join('');
     const d = this.open(`<h2>${tr('الإعدادات', 'Settings')}</h2><fieldset><legend>${tr('الصعوبة', 'Difficulty')}</legend>${r('difficulty', s.difficulty, (Object.keys(DIFFICULTY) as Difficulty[]).map((k) => [k, DIFFICULTY[k].name, DIFFICULTY[k].note]))}</fieldset><fieldset class="five"><legend>${tr('جودة الصورة', 'Picture quality')}</legend>${r('quality', s.quality, [['auto', tr('تلقائي', 'Auto')], ['low', tr('خفيفة', 'Light')], ['medium', tr('وسط', 'Medium')], ['high', tr('عالية', 'High')], ['ultra', tr('فائقة', 'Ultra')]])}</fieldset><fieldset><legend>${tr('الصوت والتحكم', 'Sound and controls')}</legend><div class="mini">${this.toggles()}<label><input type="checkbox" data-k="swap" ${s.swap ? 'checked' : ''}><span>${tr('بدّل جهة الأزرار', 'Swap button sides')}</span></label><label><input type="checkbox" data-k="shake" ${s.shake ? 'checked' : ''}><span>${tr('حركة الكاميرا', 'Camera motion')}</span></label><label><input type="checkbox" data-k="haptics" ${s.haptics ? 'checked' : ''}><span>${tr('اهتزاز', 'Vibration')}</span></label></div>${this.sliders()}</fieldset><fieldset class="two"><legend>${tr('مين بيسوق؟', 'Who is driving?')}</legend>${r('driver', s.driver, [['man', tr('سائق', 'Man')], ['woman', tr('سائقة', 'Woman')]])}</fieldset><fieldset><legend>${tr('نسخة من تقدّمك', 'A copy of your progress')}</legend><div class="row"><button class="slip" data-a="export">${tr('نزّل نسخة', 'Download a copy')}</button><label class="slip" for="imp">${tr('رجّع نسخة', 'Restore a copy')}</label><input class="sr" id="imp" type="file" accept=".json,application/json"></div><p class="note" id="impmsg" role="status">${tr('الحفظ على جهازك بس، وما بنبعته لحدا.', 'Saved on your device only. We never send it anywhere.')}</p></fieldset><button class="tape" data-a="close">${tr('تمام', 'Done')}</button>`); this.wire(d);
     $<HTMLInputElement>('#imp').onchange = async (e) => { e.stopPropagation(); const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; const got = f.size < 200000 ? importSave(await f.text()) : null, m = $('#impmsg'); this.incoming = got; m.innerHTML = got ? tr(`هاي النسخة فيها ${got.points} نقطة و${Object.keys(got.stars).length} مهمات. تقدّمك الحالي بينمسح. <button class="slip" data-a="replace">استبدل تقدّمي</button>`, `This copy has ${got.points} points and ${Object.keys(got.stars).length} missions. Your current progress will be erased. <button class="slip" data-a="replace">Replace my progress</button>`) : tr('هاد الملف مش نسخة من هاللعبة. اختار الملف اللي نزّلته من هون.', 'That file is not a copy from this game. Pick the file you downloaded from here.'); };
   }
-  private back: HTMLElement | null = null; private incoming: Save | null = null; private line: LineId | null = null;
-  private download() { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([exportSave(this.save)], { type: 'application/json' })); a.href = u; a.download = 'aid-game-save.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
-  private replace() { if (!this.incoming) return; writeSave(this.incoming); location.reload(); }
-  private about() {
+  protected back: HTMLElement | null = null; protected incoming: Save | null = null; protected line: LineId | null = null;
+  protected download() { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([exportSave(this.save)], { type: 'application/json' })); a.href = u; a.download = 'aid-game-save.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+  protected replace() { if (!this.incoming) return; writeSave(this.incoming); location.reload(); }
+  protected about() {
     const osm = `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${tr('© المساهمون في OpenStreetMap', '© OpenStreetMap contributors')}</a>`, links = [BRAND.site && [BRAND.site, tr('الموقع', 'Website')], BRAND.donate && [BRAND.donate, tr('تبرّع', 'Donate')], ...BRAND.social.map((q) => [q.url, q.name])].filter(Boolean) as [string, string][];
     this.open(tr(
       `<h2>عن اللعبة</h2><p>لعبة عن فريق ميداني بيوصّل المعونة لأهل الحارة، باسم ${BRAND.org}. الناس والعائلات فيها من الخيال.</p><p><b>المخزن ونقاط التوزيع مش مواقع حقيقية.</b> لا تعتمد عليها للوصول لأي مساعدة.</p><p>شكل الشوارع من ${osm}، والمباني والمحلات من تأليف اللعبة. صورة الخريطة فيها بيانات Copernicus Sentinel 2026 معدّلة، والخامات والسما من ambientCG (CC0).</p><p>أرقام «دفتر الأيام الصعبة» حقيقية، ومصدر كل رقم تحته.</p><p class="keys"><b>على الكمبيوتر:</b> الأسهم أو WASD للسواقة، Space فرامل، H زمور، C كاميرا، B نظرة لورا، R رجوع للطريق، Esc إيقاف.</p><p class="keys"><b>يد التحكم:</b> العصا اليسار للمقود، RT بنزين، LT فرامل ورجوع، X زمور، Y كاميرا، LB نظرة لورا، Start إيقاف.</p>`,
@@ -335,11 +335,11 @@ ${r.medals.length ? `<ul class="won">${r.medals.map((k) => `<li>${icon.star}<spa
       + `${links.length ? `<div class="row links">${links.map(([u, n]) => `<a class="slip" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>` : ''}<p class="note" id="offmsg" role="status">${this.offlineText()}</p>${this.prompt ? `<button class="slip wide" data-a="install">${tr('ثبّت اللعبة على جهازك', 'Install on this device')}</button>` : ''}<button class="tape" data-a="close" autofocus>${tr('رجوع', 'Back')}</button>`);
   }
   // ---- العمل دون إنترنت والتثبيت
-  private saved: 'no' | 'busy' | 'yes' = 'no'; private prompt: { prompt(): Promise<unknown> } | null = null;
-  private offlineText() { return { no: '', busy: tr('بنحفظ باقي المهمات على جهازك…', 'Saving the other missions to your device…'), yes: tr('✓ اللعبة محفوظة على جهازك، وبتشتغل بدون نت.', '✓ The game is saved on your device and works offline.') }[this.saved]; }
+  protected saved: 'no' | 'busy' | 'yes' = 'no'; protected prompt: { prompt(): Promise<unknown> } | null = null;
+  protected offlineText() { return { no: '', busy: tr('بنحفظ باقي المهمات على جهازك…', 'Saving the other missions to your device…'), yes: tr('✓ اللعبة محفوظة على جهازك، وبتشتغل بدون نت.', '✓ The game is saved on your device and works offline.') }[this.saved]; }
   offlineState(s: 'busy' | 'yes') { this.saved = s; const e = document.querySelector('#offmsg'); if (e) e.textContent = this.offlineText(); }
   installable(p: { prompt(): Promise<unknown> } | null) { this.prompt = p; }
-  private async install() { const p = this.prompt; this.prompt = null; $<HTMLDialogElement>('#dlg').close(); await p?.prompt(); }
+  protected async install() { const p = this.prompt; this.prompt = null; $<HTMLDialogElement>('#dlg').close(); await p?.prompt(); }
   /** لم تصل بيانات المهمة: العالم الحالي سليم، فيرجع اللاعب للدفتر. */
   offline() { this.open(`<h2>${tr('ما وصلت المهمة', 'The mission did not arrive')}</h2><p>${tr('الشبكة ضعيفة أو مقطوعة. المهمات اللي لعبتها قبل بتضل شغّالة، وجرّب هاي كمان شوي.', 'The connection is weak or down. Missions you have already opened still work. Try this one again shortly.')}</p><button class="tape" data-a="close">${tr('تمام', 'Done')}</button>`); }
   fatal(kind: 'nogl' | 'lost' | 'load') {

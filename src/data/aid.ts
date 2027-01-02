@@ -1,5 +1,5 @@
 import { t } from '../core/lang';
-export type ItemKind = 'basket' | 'rice' | 'oil' | 'cans' | 'flour' | 'pot' | 'bread' | 'veg' | 'milk' | 'gift' | 'water' | 'blanket' | 'school';
+export type ItemKind = 'basket' | 'rice' | 'oil' | 'cans' | 'flour' | 'pot' | 'bread' | 'veg' | 'milk' | 'gift' | 'water' | 'blanket' | 'school' | 'cement' | 'glass' | 'oven' | 'swing' | 'slide' | 'turf' | 'sapling' | 'balls' | 'rubble';
 export interface ItemSpec {
   name: string; kg: number; len: number; fragile: boolean; note: string;
   /** أقل وزن فوقه يهرسه (للهش فقط) */
@@ -22,6 +22,16 @@ export const ITEMS: Record<ItemKind, ItemSpec> = {
   gift: item(t('طرد العيد', 'Eid parcel'), 20, t('فيه حلو ولعب، خلّيه مرتّب', 'Sweets and toys, keep it neat'), { bump: 0.9, wet: 0.8 }),
   blanket: item(t('رزمة حرامات', 'Blanket bundle'), 16, t('خفيفة، بس إذا تبلّلت ما بتدفّي', 'Light, but no use once wet'), { bump: 0.35, lean: 0.8, wet: 2 }),
   school: item(t('كرتونة قرطاسية', 'School supplies'), 15, t('دفاتر وأقلام، وعدوّها الميّ', 'Books and pencils, and water is the enemy'), { bump: 0.8, lean: 1, wet: 1.8 }),
+  // مواد «نعمّرها»
+  cement: item(t('كيس إسمنت', 'Cement bag'), 50, t('ثقيل، مكانه تحت', 'Heavy, belongs at the bottom'), { len: 2, wet: 2.2, bump: 0.3 }),
+  glass: item(t('شباك جاهز', 'Window unit'), 16, t('إزاز! ولا إشي فوقه، وشوي شوي عالحفر', 'Glass! Nothing on top, and easy on the potholes'), { ...soft, len: 2, crush: 10, bump: 1.8, lean: 1.3, wet: 0 }),
+  oven: item(t('فرن المخبز', 'Bakery oven'), 150, t('أثقل إشي معنا، خلّيه قدّام وبالنص', 'The heaviest thing we have: front and centre'), { len: 2, bump: 0.5, lean: 0.9, wet: 0.3 }),
+  swing: item(t('أرجوحة مفكوكة', 'Swing in pieces'), 45, t('مواسير طويلة، بتاخد ثلاث خانات', 'Long pipes, three squares'), { len: 3, bump: 0.3, wet: 0 }),
+  slide: item(t('سحسيلة', 'Slide'), 28, t('طويلة وخفيفة، والثقيل بيطعجها', 'Long and light, heavy things bend it'), { len: 3, fragile: true, crush: 25, bump: 0.7, wet: 0 }),
+  turf: item(t('رول نجيلة', 'Turf roll'), 26, t('طري، بيصلح فراش للباقي', 'Soft, makes a good bed for the rest'), { len: 2, bump: 0.15, lean: 0.4, wet: 0.1 }),
+  sapling: item(t('شتلة زيتون', 'Olive sapling'), 8, t('فوق الكل، وبتزعل من اللفّات', 'On top of everything, and she hates sharp bends'), { ...soft, crush: 5, bump: 1.2, lean: 2, wet: 0 }),
+  balls: item(t('شبكة طابات', 'Net of balls'), 4, t('خفيفة وبتنطّ لحالها', 'Light, and bouncy all by itself'), { bump: 0.4, lean: 0.6, wet: 0 }),
+  rubble: item(t('نقلة ركام', 'Scoop of rubble'), 80, t('ثقيلة، والعالي منها بيوقع باللفّات', 'Heavy, and the high ones fall off in bends'), { bump: 0.35, lean: 1.1, wet: 0 }),
   water: item(t('ميّ شرب', 'Drinking water'), 60, t('بتتحرّك جوّا الخزان', 'Moves inside the tank'), { bump: 0.25, lean: 0.9, wet: 0 }),
 };
 

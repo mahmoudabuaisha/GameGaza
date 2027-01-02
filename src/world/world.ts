@@ -28,6 +28,7 @@ export interface StopData { at: P; families: number; name: string; /** الاس�
 export interface LevelData {
   id: string; line: LineId; map: string; timeOfDay: TimeOfDay; aid: AidType; vehicle: VehicleId; trailer: TrailerId; quick: boolean; festive: boolean; families: number; parTime: number; seed: number;
   cargo: Partial<Record<ItemKind, number>>; depot: P; landmark: { type: LandmarkType; at: P; radius: number }; weather: 'clear' | 'rain'; /** الاتصالات تقطع وترجع */ signal?: boolean; /** السولار محسوب */ fuel?: boolean; /** نازحون على الطريق */ moving?: boolean; mud: number; convoy: boolean; closed: P[];
+  /** «نعمّرها»: بدل خيمة التوزيع قطعة أرض خالية عند كل محطة، بعمق ونصف قطر بالمتر */ lots?: { d: number; r: number }[];
   stops: StopData[]; potholes: number; puddles: number; traffic: number; crossings: number;
 }
 /** نقطة على المسار مع اتجاه السير واتجاه اليمين. */
@@ -89,7 +90,7 @@ export class World {
     const center = (p: Pose, d: number): P => [p.x + p.rx * (p.hw + d), p.z + p.rz * (p.hw + d)];
     const dc = center(depotPose, 12); clears.push({ x: dc[0], z: dc[1], r: 12 });
     const stopPoses = stopS.map((s) => this.pose(s - 6));
-    for (const p of stopPoses) { const q = center(p, 8.5); clears.push({ x: q[0], z: q[1], r: 9 }); }
+    stopPoses.forEach((p, i) => { const l = level.lots?.[i] ?? { d: 8.5, r: 9 }, q = center(p, l.d); clears.push({ x: q[0], z: q[1], r: l.r }); });
     const lm: P = [level.landmark.at[0], level.landmark.at[1]];
     clears.push({ x: lm[0], z: lm[1], r: level.landmark.radius });
 
@@ -189,7 +190,7 @@ export class World {
     // ---- المخزن (موقع خيالي)
     this.depot = this.makeDepot(depotPose, dc, r);
     // ---- نقاط التوزيع (خيالية)
-    stopPoses.forEach((p, i) => this.sites.push(this.makeSite(p, stopS[i]! - 6, center(p, 6.6), level.stops[i]!.sign, r)));
+    stopPoses.forEach((p, i) => this.sites.push(this.makeSite(p, stopS[i]! - 6, center(p, level.lots?.[i]?.d ?? 6.6), level.stops[i]!.sign, r)));
 
     // لا أحد يقف داخل كومة ركام: يُزاح إلى حافتها، ومن بقي محصورًا بين كومتين لا يظهر
     this.heaps = I.spots('rubble').map((q) => ({ x: q.x, z: q.z, r: q.s * 4.1 + 0.35 }));
@@ -341,6 +342,15 @@ export class World {
   }
   private makeSite(p: Pose, s: number, c: P, name: string, r: () => number): Site {
     const g = new THREE.Group(); g.position.set(c[0], 0, c[1]); g.rotation.y = Math.atan2(-p.rx, -p.rz);
+    if (!this.level.lots) this.stand(g, name);
+    this.group.add(g); g.updateMatrixWorld(true);
+    const at = (x: number, z: number) => g.localToWorld(new THREE.Vector3(x, 0, z));
+    if (!this.level.lots) for (let i = 0; i < 9; i++) { const v = at(1.2 + (i % 3) * 0.62, -0.9 + Math.floor(i / 6) * 0.65); this.props.put('crate', v.x, (Math.floor(i / 3) % 2) * 0.38, v.z, g.rotation.y); }
+    const per = (look: 'crewMan' | 'crewWoman', x: number, z: number, dye: number) => { const v = at(x, z), q = this.crowd.add(r, look, v.x, v.z, g.rotation.y); q.dye.set(dye); return q; };
+    return { s, pose: this.lane(s), center: c, crew: { samar: per('crewWoman', -1.6, 0.1, 0x8a5a4a), hamoudeh: per('crewMan', 1.0, 1.2, 0x4a5d73), layan: per('crewWoman', 2.6, 0.9, 0x6d5a78) } };
+  }
+  /** خيمة التوزيع: شادر ولافتة وطاولة. */
+  private stand(g: THREE.Group, name: string) {
     g.add(this.tarp(7, 4.4, 2.85, BRAND.color));
     const pole = new THREE.CylinderGeometry(0.045, 0.045, 2.8, 8), pm = new THREE.MeshStandardMaterial({ color: 0x9a7850 });
     for (const x of [-3.3, 3.3]) for (const z of [-2, 2]) { const m = new THREE.Mesh(pole, pm); m.position.set(x, 1.4, z); m.castShadow = true; g.add(m); }
@@ -348,11 +358,6 @@ export class World {
     if (this.level.festive) { this.lanterns(g, [-3.4, 2.75, 2.3], [3.4, 2.75, 2.3], 11); this.lanterns(g, [-3.3, 2.7, -1.9], [3.3, 2.7, 2], 10); for (const x of [-7.5, 7.5]) this.lanterns(g, [x * 0.45, 2.8, 2], [x, 3.6, 4.2], 6); }
     const t = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.8), new THREE.MeshStandardMaterial({ color: 0x9a7850 })); t.position.set(-1.6, 0.8, 0.9); t.castShadow = true; g.add(t);
     const sk = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.72, 0.7), new THREE.MeshStandardMaterial({ color: BRAND.color, roughness: 0.9 })); sk.position.set(-1.6, 0.41, 0.9); g.add(sk);
-    this.group.add(g); g.updateMatrixWorld(true);
-    const at = (x: number, z: number) => g.localToWorld(new THREE.Vector3(x, 0, z));
-    for (let i = 0; i < 9; i++) { const v = at(1.2 + (i % 3) * 0.62, -0.9 + Math.floor(i / 6) * 0.65); this.props.put('crate', v.x, (Math.floor(i / 3) % 2) * 0.38, v.z, g.rotation.y); }
-    const per = (look: 'crewMan' | 'crewWoman', x: number, z: number, dye: number) => { const v = at(x, z), q = this.crowd.add(r, look, v.x, v.z, g.rotation.y); q.dye.set(dye); return q; };
-    return { s, pose: this.lane(s), center: c, crew: { samar: per('crewWoman', -1.6, 0.1, 0x8a5a4a), hamoudeh: per('crewMan', 1.0, 1.2, 0x4a5d73), layan: per('crewWoman', 2.6, 0.9, 0x6d5a78) } };
   }
   /** حبال فوانيس للعيد: مصابيح ملونة على سلك متدلٍّ. */
   private lanterns(g: THREE.Group, a: [number, number, number], b: [number, number, number], n: number) {

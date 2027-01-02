@@ -57,7 +57,7 @@ export class Instancer {
   }
 }
 
-function leafTexture() {
+export function leafTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!, r = rng(8);
   for (let i = 0; i < 230; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 106, x = 128 + Math.cos(a) * q, y = 128 + Math.sin(a) * q; g.save(); g.translate(x, y); g.rotate(r() * 6.28); const v = r(); g.fillStyle = `rgb(${60 + v * 70},${80 + v * 66},${36 + v * 34})`; g.beginPath(); g.ellipse(0, 0, 13, 5, 0, 0, 7); g.fill(); g.restore(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -68,7 +68,7 @@ function frondTexture() {
   g.strokeStyle = '#8d7f4a'; g.lineWidth = 6; g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 512); g.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function treeLeaves() {
+export function treeLeaves() {
   const r = rng(17), pos: number[] = [], nor: number[] = [], uv: number[] = [], v = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3();
   for (let i = 0; i < 46; i++) {
     const th = r() * 6.283, ph = Math.acos(1 - r() * 1.55), q = 0.55 + r() * 0.5;
@@ -98,7 +98,7 @@ function fronds() {
   return raw(pos, nor, uv);
 }
 /** كومة ركام: كتل إسمنت مكسّرة وبلاطات وحديد تسليح فوق تلّة خشنة. الاتساع نحو 3.4 م. */
-function rubble() {
+export function rubble() {
   const r = rng(77), k = new Kit(), base = new THREE.SphereGeometry(1, 20, 7, 0, Math.PI * 2, 0, Math.PI / 2), p = base.attributes.position!, bump = new Map<string, number>();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), id = `${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`; if (!bump.has(id)) bump.set(id, r()); const n = bump.get(id)!, f = 0.84 + n * 0.3 + Math.sin(x * 4 + z * 3) * 0.1;

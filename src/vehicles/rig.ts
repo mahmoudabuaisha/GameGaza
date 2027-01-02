@@ -38,7 +38,7 @@ export class Rig {
       for (const [x, z] of [[0.13, 0], [-0.13, 0], [0.12, 0.92], [-0.12, 0.92]] as const) { const l = mesh(S.donkey.leg, Mt); l.position.set(x, 0.74, z); this.legs.push(l); this.truck.add(l); }
       this.head = mesh(S.donkey.head, Mt); this.head.position.set(0, 1.0, 1.02); this.truck.add(this.head);
     }
-    const org = label([{ text: BRAND.sign, size: 120 }, { text: 'الفريق الميداني', size: 46 }], 512, 230, 'rgba(0,0,0,0)', FONT);
+    const org = label([{ text: BRAND.sign, size: 120 }, { text: BRAND.crew, size: 46 }], 512, 230, 'rgba(0,0,0,0)', FONT);
     const sticker = (parent: THREE.Object3D, x: number, y: number, z: number, w: number, color: number) => { const m = new THREE.MeshStandardMaterial({ map: org, color, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -3 }); for (const k of [1, -1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.45), m); d.position.set(k * x, y, z); d.rotation.y = (k * Math.PI) / 2; parent.add(d); if (parent === this.truck) this.outside.push(d); } };
     if (S.door) sticker(this.truck, S.door[0], S.door[1], S.door[2], S.door[3], ids.vehicle === 'tuktuk' ? 0xf3f5f0 : BRAND.color);
     this.steering = new THREE.Mesh(S.view === 'open' && ids.vehicle === 'tuktuk' ? handlebar() : cockpit().wheel, Mt); const [ex, ey, ez] = S.eye;

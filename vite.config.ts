@@ -14,7 +14,7 @@ function serviceWorker(): Plugin {
       const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(out, resolve(f.parentPath, f.name)).replaceAll('\\', '/')).filter((f) => f !== 'sw.js').sort();
       const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(resolve(out, f)));
       // الخطوط غير العربية واللاتينية وصور صفحة التعريف والمهمات ليست شرطًا للعمل
-      const later = (f: string) => /-(vietnamese|latin-ext|extra)-|^shots\/|^og\.|autopilot-|\/(rimal|shati|nasr|shujaiya|jabalia|nuseirat|zawaida|deir|khan|mawasi|quick|hard)-/.test(f) && !/\/rimal-(1-)?[\w-]{8}\.js$/.test(f);
+      const later = (f: string) => /-(vietnamese|latin-ext|extra)-|^shots\/|^og\.|autopilot-|^nammerha\/|\/(nammerha|haul|hara)-|\/(rimal|shati|nasr|shujaiya|jabalia|nuseirat|zawaida|deir|khan|mawasi|quick|hard)-/.test(f) && !/\/rimal-(1-)?[\w-]{8}\.js$/.test(f);
       const src = readFileSync(resolve(import.meta.dirname, 'tools/sw.js'), 'utf8');
       writeFileSync(resolve(out, 'sw.js'), src.replace('__VERSION__', hash.digest('hex').slice(0, 12)).replace('__CORE__', JSON.stringify(files.filter((f) => !later(f)))).replace('__REST__', JSON.stringify(files.filter(later))));
     },
@@ -28,7 +28,7 @@ export default defineConfig({
   plugins: [serviceWorker(), share],
   build: {
     target: ['es2020', 'safari15'],
-    rollupOptions: { input: { landing: resolve(import.meta.dirname, 'index.html'), play: resolve(import.meta.dirname, 'play/index.html') } },
+    rollupOptions: { input: { landing: resolve(import.meta.dirname, 'index.html'), play: resolve(import.meta.dirname, 'play/index.html'), nammerha: resolve(import.meta.dirname, 'nammerha/index.html') } },
     chunkSizeWarningLimit: 900,
   },
   test: { include: ['tests/unit/**/*.test.ts'] },
