@@ -1,5 +1,5 @@
 import { t } from '../core/lang';
-export type ItemKind = 'basket' | 'rice' | 'oil' | 'cans' | 'flour' | 'pot' | 'bread' | 'veg' | 'milk' | 'gift' | 'water' | 'blanket' | 'school' | 'cement' | 'glass' | 'oven' | 'swing' | 'slide' | 'turf' | 'sapling' | 'balls' | 'rubble';
+export type ItemKind = 'basket' | 'rice' | 'oil' | 'cans' | 'flour' | 'pot' | 'bread' | 'veg' | 'milk' | 'gift' | 'water' | 'blanket' | 'school' | 'cement' | 'glass' | 'oven' | 'swing' | 'slide' | 'turf' | 'sapling' | 'balls' | 'rubble' | 'grill' | 'fridge' | 'books' | 'desks' | 'medbox' | 'trays' | 'press' | 'timber' | 'saw' | 'boat' | 'goal' | 'tank' | 'pump' | 'canopy' | 'crates' | 'pots' | 'pipes' | 'fountain' | 'bench' | 'hoop' | 'paint' | 'speaker' | 'screen' | 'cake' | 'aquarium' | 'pigeons' | 'sofa' | 'clock' | 'melon' | 'hives' | 'balloons' | 'sheep' | 'kite';
 export interface ItemSpec {
   name: string; kg: number; len: number; fragile: boolean; note: string;
   /** أقل وزن فوقه يهرسه (للهش فقط) */
@@ -31,6 +31,39 @@ export const ITEMS: Record<ItemKind, ItemSpec> = {
   turf: item(t('رول نجيلة', 'Turf roll'), 26, t('طري، بيصلح فراش للباقي', 'Soft, makes a good bed for the rest'), { len: 2, bump: 0.15, lean: 0.4, wet: 0.1 }),
   sapling: item(t('شتلة زيتون', 'Olive sapling'), 8, t('فوق الكل، وبتزعل من اللفّات', 'On top of everything, and she hates sharp bends'), { ...soft, crush: 5, bump: 1.2, lean: 2, wet: 0 }),
   balls: item(t('شبكة طابات', 'Net of balls'), 4, t('خفيفة وبتنطّ لحالها', 'Light, and bouncy all by itself'), { bump: 0.4, lean: 0.6, wet: 0 }),
+  grill: item(t('شوّاية سمك', 'Fish grill'), 85, t('حديد ثقيل، مكانها قدّام', 'Heavy iron, keep it at the front'), { len: 2, bump: 0.3, wet: 0.1 }),
+  fridge: item(t('ثلاجة', 'Fridge'), 75, t('نايمة على ظهرها، وما بتحب الخبط', 'Lying on its back, and hates knocks'), { len: 2, bump: 0.8, wet: 0.2 }),
+  books: item(t('كرتونة كتب', 'Box of books'), 24, t('ثقيلة على حجمها، والميّ عدوّها', 'Heavy for its size, and water is the enemy'), { bump: 0.3, wet: 2 }),
+  desks: item(t('مقاعد مدرسة', 'School desks'), 32, t('خشب وحديد، بتستحمل', 'Wood and steel, they can take it'), { len: 2, bump: 0.4, wet: 0.4 }),
+  medbox: item(t('صندوق عيادة', 'Clinic box'), 14, t('أدوات دقيقة، حطّه فوق', 'Delicate tools, keep it on top'), { ...soft, crush: 18, bump: 1, wet: 0.8 }),
+  trays: item(t('صواني كنافة', 'Kunafa trays'), 18, t('نحاس لمّاع، بيرنّ مع كل لفّة', 'Shiny copper that rings on every bend'), { bump: 0.5, lean: 1.3, wet: 0 }),
+  press: item(t('معصرة زيت', 'Olive press'), 210, t('أثقل من الفرن! قدّام وبالنص', 'Heavier than an oven! Front and centre'), { len: 2, bump: 0.3, lean: 0.9, wet: 0.2 }),
+  timber: item(t('ربطة خشب', 'Timber bundle'), 55, t('طويلة، بتاخد ثلاث خانات', 'Long, takes three squares'), { len: 3, bump: 0.2, wet: 0.6 }),
+  saw: item(t('منشار طاولة', 'Table saw'), 95, t('ثقيل وموزون، خلّيه تحت', 'Heavy and finely set, keep it low'), { len: 2, bump: 0.7, wet: 0.6 }),
+  boat: item(t('حسكة صيد', 'Fishing skiff'), 70, t('طويلة ومقوّسة، ما بيقعد فوقها ثقيل', 'Long and curved, nothing heavy on top'), { len: 3, fragile: true, crush: 30, bump: 0.5, lean: 0.8, wet: 0 }),
+  goal: item(t('مرمى مفكوك', 'Goal in pieces'), 38, t('عارضتين وشبكة', 'Posts, bar and net'), { len: 3, bump: 0.2, wet: 0 }),
+  tank: item(t('خزان ميّ فاضي', 'Empty water tank'), 26, t('كبير وخفيف، الهوا بيهزّه', 'Big and light, it rocks in the wind'), { len: 2, bump: 0.4, lean: 1.2, wet: 0 }),
+  pump: item(t('مضخّة وفلاتر', 'Pump and filters'), 90, t('قلب المحطة، لا تخبطها', 'The heart of the station, do not knock it'), { len: 2, bump: 0.9, wet: 0.5 }),
+  canopy: item(t('شوادر ومواسير', 'Canopies and poles'), 42, t('طويلة وطريّة، فراش للباقي', 'Long and soft, a bed for the rest'), { len: 3, bump: 0.15, wet: 0.1 }),
+  crates: item(t('صناديق بسطة', 'Stall crates'), 12, t('خشب فاضي، خفيف', 'Empty wood, light'), { bump: 0.5, wet: 0.2 }),
+  pots: item(t('صينية أشتال', 'Tray of seedlings'), 7, t('صغار وطريّين، فوق الكل', 'Small and tender, on top of everything'), { ...soft, crush: 6, bump: 0.9, lean: 1.3, wet: 0 }),
+  pipes: item(t('مواسير ريّ', 'Irrigation pipes'), 30, t('طويلة وخفيفة', 'Long and light'), { len: 3, bump: 0.1, wet: 0 }),
+  fountain: item(t('نافورة حجر', 'Stone fountain'), 140, t('حجر منحوت، قدّام وبالنص', 'Carved stone, front and centre'), { len: 2, bump: 0.6, lean: 0.9, wet: 0 }),
+  bench: item(t('مقعد خشب', 'Wooden bench'), 24, t('بيتصفّف فوق بعضه', 'They stack'), { len: 2, bump: 0.3, wet: 0.3 }),
+  hoop: item(t('عمود سلّة', 'Basketball post'), 60, t('حديد طويل وثقيل', 'Long heavy steel'), { len: 3, bump: 0.3, wet: 0 }),
+  paint: item(t('دهان أرضيات', 'Court paint'), 20, t('إذا مال، المقطورة بتصير لوحة', 'If it tips, the trailer becomes a painting'), { bump: 0.5, lean: 1.5, wet: 0 }),
+  speaker: item(t('سمّاعة عرس', 'Wedding speaker'), 28, t('صوتها عالي وقلبها رقيق', 'Loud voice, tender heart'), { ...soft, crush: 30, bump: 0.9, lean: 1, wet: 1.4 }),
+  screen: item(t('شاشة سينما', 'Cinema screen'), 22, t('قماش مشدود، لا إشي فوقها', 'Stretched cloth, nothing on top'), { ...soft, len: 3, crush: 8, bump: 0.8, lean: 0.9, wet: 0.8 }),
+  cake: item(t('كعكة عرس', 'Wedding cake'), 14, t('ثلاث طوابق كريما. اللفّة عدوّتها', 'Three storeys of cream. Bends are the enemy'), { ...soft, bump: 1.5, lean: 4, wet: 1 }),
+  aquarium: item(t('حوض سمك', 'Fish tank'), 95, t('ميّته بتتحرّك، والسمك بيدوخ', 'The water moves and the fish get dizzy'), { ...soft, len: 2, bump: 1.3, lean: 3, wet: 0 }),
+  pigeons: item(t('قفص حمام', 'Pigeon cage'), 9, t('الزمور بيجنّنه', 'The horn drives them wild'), { bump: 1, lean: 1.4, wet: 0.4 }),
+  sofa: item(t('كنبة ستّي', 'Grandma\'s sofa'), 65, t('أكبر من المقطورة تقريبًا', 'Nearly bigger than the trailer'), { len: 3, bump: 1, lean: 2.2, wet: 1.6 }),
+  clock: item(t('ساعة سيدي', 'Grandpa\'s clock'), 40, t('كل حفرة بتدقّ الساعة', 'It chimes at every pothole'), { ...soft, len: 3, bump: 2, lean: 1, wet: 0.6 }),
+  melon: item(t('بطيخة', 'Watermelon'), 12, t('مدوّرة، وبتحب تهرب', 'Round, and keen to escape'), { bump: 1.1, lean: 2.6, wet: 0 }),
+  hives: item(t('خليّة نحل', 'Beehive'), 26, t('النحل نايم. خلّيه نايم', 'The bees are asleep. Keep it that way'), { bump: 2, lean: 1, wet: 0.3 }),
+  balloons: item(t('ربطة بلالين', 'Bunch of balloons'), 1, t('إذا أسرعت، بتطير', 'Go too fast and they fly away'), { bump: 0.3, lean: 0.5, wet: 0 }),
+  sheep: item(t('خروف', 'Sheep'), 48, t('بيغيّر مكانه وقت ما بدّه', 'Changes seats whenever he likes'), { len: 2, bump: 0.8, lean: 1.5, wet: 0.2 }),
+  kite: item(t('طيارة ورق عملاقة', 'Giant kite'), 6, t('عرضها أكبر من المركبة، والهوا بيناديها', 'Wider than the truck, and the wind is calling'), { len: 3, bump: 0.3, lean: 0.8, wet: 1 }),
   rubble: item(t('نقلة ركام', 'Scoop of rubble'), 80, t('ثقيلة، والعالي منها بيوقع باللفّات', 'Heavy, and the high ones fall off in bends'), { bump: 0.35, lean: 1.1, wet: 0 }),
   water: item(t('ميّ شرب', 'Drinking water'), 60, t('بتتحرّك جوّا الخزان', 'Moves inside the tank'), { bump: 0.25, lean: 0.9, wet: 0 }),
 };

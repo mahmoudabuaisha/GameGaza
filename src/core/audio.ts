@@ -106,6 +106,11 @@ export class Sound {
   bump(f: number) { if (!this.ctx) return; this.hit(240, 0.22, 0.5 * f); this.tone(95, 0.18, 0.4 * f, 'sine', 0, 42); this.hit(1900, 0.09, 0.14 * f, 'bandpass', this.ctx.currentTime + 0.05); }
   crash() { if (!this.ctx) return; this.hit(700, 0.35, 0.7); this.hit(2800, 0.2, 0.3, 'bandpass'); this.tone(130, 0.25, 0.4, 'square', 0, 50); }
   splash(f: number) { if (!this.ctx) return; this.hit(1500, 0.4, 0.45 * f, 'bandpass'); this.hit(4200, 0.28, 0.25 * f, 'highpass', this.ctx.currentTime + 0.04); }
+  /** أصوات الحمولات الغريبة. */
+  chime(n: number) { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < n; i++) { this.tone(523, 0.9, 0.2, 'sine', t + i * 0.42); this.tone(1318, 0.5, 0.07, 'sine', t + i * 0.42); } }
+  baa() { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < 9; i++) this.tone(330 + (i % 2) * 46 - i * 5, 0.09, 0.13, 'sawtooth', t + i * 0.062, 300 - i * 4); }
+  flutter() { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < 9; i++) this.hit(900 + (i % 2) * 500, 0.05, 0.3, 'bandpass', t + i * 0.055); }
+  buzz() { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < 5; i++) this.tone(190 + i * 13, 0.5, 0.06, 'sawtooth', t + i * 0.07, 230 - i * 8); }
   put(heavy: boolean) { if (!this.ctx) return; this.hit(heavy ? 200 : 520, heavy ? 0.2 : 0.12, 0.5); this.tone(heavy ? 88 : 150, 0.12, 0.3, 'sine', 0, 55); }
   tap() { if (this.ctx) this.hit(2400, 0.035, 0.18, 'bandpass'); }
   stamp() { if (!this.ctx) return; this.hit(320, 0.12, 0.7); this.tone(120, 0.1, 0.4, 'sine', 0, 60); }

@@ -1,3 +1,4 @@
+import { goods } from './goods';
 import * as THREE from 'three';
 import { dusty, gap, hull, light, plate, well, type Rib } from './autobody';
 import { Kit, loft, turned, type Station } from '../world/build';
@@ -104,7 +105,7 @@ export const DECK = { y: 0.78, front: -1.18, cellW: 0.6, cellL: 0.66, cellH: 0.4
 export const cellPos = (x: number, y: number, z: number): [number, number, number] => [(1 - x) * DECK.cellW, DECK.y + z * DECK.cellH, DECK.front - 0.06 - (y + 0.5) * DECK.cellL];
 
 export function itemGeometry(kind: ItemKind) {
-  const k = new Kit(), card = 0xbd9160;
+  const k = new Kit(), card = 0xbd9160; if (goods(k, kind)) return k.build();
   if (kind === 'basket') {
     k.box(0.55, 0.38, 0.6, card, { p: [0, 0.2, 0] }).box(0.09, 0.386, 0.606, 0xe3d3b0, { p: [0, 0.2, 0] });
     for (const s of [1, -1]) k.box(0.012, 0.2, 0.34, 0xf3f0e6, { p: [s * 0.276, 0.2, 0] }).box(0.014, 0.05, 0.24, 0x12766f, { p: [s * 0.277, 0.25, 0] }).box(0.014, 0.025, 0.2, 0x8a8577, { p: [s * 0.277, 0.16, 0] });

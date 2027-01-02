@@ -110,6 +110,7 @@ export class World {
     for (const b of built.bits) I.put(b.kind, b.x, b.y, b.z, b.h, b.s);
     for (const a of built.awnings) I.put('awning', a.x, a.y, a.z, a.h, [a.w * 0.96, 1, 1], pick(r, [0xb5402f, 0x2f7d5f, 0xd9b04a, 0x3f6f9c, 0xd8d0bd]));
     for (const q of built.rubble) { I.put('rubble', q.x, 0, q.z, r() * 6, q.s); I.put('skirt', q.x, 0.05, q.z, r() * 6, q.s * 9.5); }
+    stopPoses.forEach((p, i) => { const l = level.lots?.[i]; if (l && i < 2) { const q = center(p, l.d - 21); clears.push({ x: q[0], z: q[1], r: 8 }); } }); // مكان الكاميرا مقابل الشارع يبقى فاضي
     const busy = (x: number, z: number, m = 0) => clears.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + m);
     const boxes = built.polys.map((q) => { const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]); return [Math.min(...xs, xs[0]! - 4), Math.max(...xs, xs[0]! + 4), Math.min(...zs, zs[0]! - 4), Math.max(...zs, zs[0]! + 4)] as const; });
     // فهرس خلايا: كل نقطة تفحص المباني القريبة منها وحدها

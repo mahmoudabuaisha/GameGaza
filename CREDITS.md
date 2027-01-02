@@ -1,6 +1,6 @@
 # المصادر والحقوق
 
-- **الخرائط:** © المساهمون في OpenStreetMap (OpenStreetMap contributors)، برخصة ODbL 1.0. <https://www.openstreetmap.org/copyright>. الملفات في `src/data/maps/` قاعدة بيانات مشتقة وتبقى تحت ODbL. عُدّلت المباني القريبة من الشارع، وارتفاعاتها وواجهاتها من تأليف اللعبة.
+- **الخرائط:** © المساهمون في OpenStreetMap (OpenStreetMap contributors)، برخصة ODbL 1.0. <https://www.openstreetmap.org/copyright>. الملفات في `src/data/maps/`، ومواقع القطع في `src/build/streets.json`، قاعدة بيانات مشتقة وتبقى تحت ODbL. عُدّلت المباني القريبة من الشارع، وارتفاعاتها وواجهاتها من تأليف اللعبة.
 - **الخطوط:** Rakkas وReadex Pro، برخصة SIL Open Font License 1.1، مستضافة محليًا عبر Fontsource.
 - **المحرك:** three.js، برخصة MIT.
 - **صورة الخريطة:** Contains modified Copernicus Sentinel data 2026. مشهد Sentinel-2 L2A بتاريخ 10 تشرين الثاني 2026، دقته 10 أمتار، من أرشيف مفتوح على AWS. السكربت `tools/fetch-sat.py`.

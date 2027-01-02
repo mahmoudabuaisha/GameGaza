@@ -2,6 +2,7 @@ import '@fontsource/rakkas/arabic-400.css';
 import '@fontsource/rakkas/latin-400.css';
 import '@fontsource-variable/readex-pro/wght.css';
 import './ui/styles/game.css';
+import './ui/styles/stripmap.css';
 import './ui/styles/nammerha.css';
 import { BRAND } from './config/brand';
 import { Sound } from './core/audio';
@@ -9,11 +10,12 @@ import { applyLang, lang, t as tr } from './core/lang';
 import { offline } from './core/offline';
 import { loadSave } from './core/save';
 import { load } from './build/rules';
-import { NAME, PLACES } from './build/text';
+import { streetLevel } from './build/lines';
+import { NAME, TEXT, YARD } from './build/text';
 import { HaraUI } from './build/ui';
 import type { MapData } from './world/roads';
-import type { LevelData } from './world/world';
 
+const MAPS = import.meta.glob<{ default: unknown }>('./data/maps/*.json');
 // تجربة مستقلة باسمها وحده: لا اسم مؤسسة على السترات والمركبة واللافتات
 Object.assign(BRAND, { game: NAME, org: NAME, sign: 'نعمّرها', orgEn: 'Nammerha', crew: 'نقل وعمار', color: 0x1f4e9c, colorCss: '#1f4e9c' });
 const tick = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); });
@@ -26,8 +28,8 @@ async function main() {
   if (!document.createElement('canvas').getContext('webgl2')) { ui.fatal('nogl'); return; }
   try {
     ui.progress(0.15);
-    const [{ Haul }, level, map] = await Promise.all([import('./build/haul'), import('./build/hara.json'), import('./data/maps/rimal.json'), ...['مخزن', ...(lang === 'en' ? ['Aid'] : [])].flatMap((q) => [document.fonts.load('40px Rakkas', q), document.fonts.load('16px "Readex Pro Variable"', q)])]);
-    const game = new Haul(canvas, async () => { const raw = JSON.parse(JSON.stringify(level.default)) as LevelData; return { level: { ...raw, timeOfDay: hara.evening ? 'night' : raw.timeOfDay, stops: raw.stops.map((q, i) => ({ ...q, name: PLACES[i]!, sign: '' })) }, map: map.default as unknown as MapData }; }, save, hara, ui, sound);
+    const [{ Haul }] = await Promise.all([import('./build/haul'), ...['مخزن', ...(lang === 'en' ? ['Aid'] : [])].flatMap((q) => [document.fonts.load('40px Rakkas', q), document.fonts.load('16px "Readex Pro Variable"', q)])]);
+    const game = new Haul(canvas, async () => { const l = hara.cur, T = TEXT[l], map = await MAPS[`./data/maps/${l}.json`]!(); return { level: streetLevel(l, [T.house.name, T.plot.name, YARD], hara.st[l].evening), map: map.default as MapData }; }, save, hara, ui, sound);
     ui.attach(game); await game.start((p, t) => ui.progress(p, t)); game.input.sense = s.steer; await tick(); offline(ui);
     if (new URLSearchParams(location.search).has('dev')) (await import('./dev/autopilot')).install(game);
     let last = performance.now();

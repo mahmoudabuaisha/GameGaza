@@ -116,4 +116,6 @@ export function autoArrange(items: Item[]) {
         }
     if (best) place(items, it, ...best);
   }
+  // حمل قليل وطويل قد يستقر ورا: يُدفع كله لقدّام ما دام في مكان
+  while (items.length && loadOf(items).front < -0.12 && items.every((i) => i.placed && i.y > 0)) for (const i of items) i.y--;
 }

@@ -1,7 +1,0 @@
-{
-  "id": "hara", "line": "rimal", "map": "rimal", "timeOfDay": "morning", "aid": "dry", "families": 0, "parTime": 200, "seed": 311,
-  "vehicle": "pickup", "trailer": "open", "cargo": {}, "depot": [-407, 106], "landmark": { "type": "garden", "at": [-452, 300], "radius": 34 },
-  "lots": [{ "d": 13, "r": 16 }, { "d": 13, "r": 17 }, { "d": 12, "r": 14 }],
-  "stops": [{ "at": [-122, 180], "families": 0 }, { "at": [-95, 207], "families": 0 }, { "at": [20, 113], "families": 0 }],
-  "potholes": 10, "traffic": 4, "crossings": 3, "puddles": 3, "quick": false, "festive": false, "weather": "clear", "mud": 0, "convoy": false, "closed": []
-}
