@@ -72,12 +72,8 @@ export class Game {
     this.tier = chooseTier(save.settings.quality);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.tier.aa, powerPreference: 'high-performance' });
     const r = this.renderer; shadowOnly(r); r.shadowMap.enabled = this.tier.shadow > 0; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = false; if (this.tier.post && Post.supported(r)) this.post = new Post(r);
-    this.gov = new Governor(matchMedia('(pointer: coarse)').matches ? 27 : 40, (n) => {
-      if (n === 1) { this.dropPost(); return; } n--;
-      if (n === 1) { this.tier = { ...this.tier, pixel: 1 }; this.resize(); }
-      if (n === 2) { r.shadowMap.enabled = false; this.world.sun.castShadow = false; }
-      if (n === 3) { this.tier = { ...this.tier, pixel: 0.75, range: 0.6, mirrors: false }; this.rig.dropMirrors(); this.resize(); }
-    });
+    const touch = matchMedia('(pointer: coarse)').matches;
+    this.gov = new Governor(touch ? 45 : 60, touch ? 27 : 48, () => (this.refit = true), (n) => (this.cut = n));
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; ui.fatal('lost'); });
     this.input.onAction = (a) => { if (a === 'pause') this.togglePause(); else if (this.state === 'drive' && !this.paused) { if (a === 'camera') this.toggleCamera(); else this.recover(); } };
     addEventListener('resize', () => this.resize());
@@ -85,6 +81,17 @@ export class Game {
     this.picking();
   }
 
+  /** تغييرات المراقب تُطبَّق في أول الإطار التالي: تغيير حجم اللوحة بعد الرسم يمسحها فتومض. */
+  private refit = false; private cut = -1; private idle = 0; private full: Tier | null = null;
+  private retune() {
+    if (this.cut >= 0) {
+      const n = this.cut, r = this.renderer, F = (this.full ??= this.tier); this.cut = -1;
+      if (n) this.dropPost(); else if (F.post && !this.post && Post.supported(r)) { this.post = new Post(r); Post.arm(this.scene, true); }
+      const sh = n < 2 && F.shadow > 0; r.shadowMap.enabled = sh; this.world.sun.castShadow = sh;
+      this.tier = n < 3 ? { ...F, post: F.post && !n } : { ...F, post: false, pixel: 1, range: 0.6, mirrors: false }; if (n === 3) this.rig.dropMirrors(); this.refit = true;
+    }
+    if (this.refit) { this.refit = false; this.resize(); }
+  }
   private post: Post | null = null; private shaft: THREE.Mesh | null = null; private drawn = { calls: 0, triangles: 0 }; private still = matchMedia('(prefers-reduced-motion: reduce)');
   private dropPost() { if (!this.post) return; this.post.dispose(); this.post = null; Post.arm(this.scene, false); }
   /** يبني عالم مهمة: مرة عند الفتح، ومرة عند كل تبديل، ويحرّر القديم أولًا. */
@@ -407,7 +414,7 @@ export class Game {
     const p = this.puffs[this.puffI++ % this.puffs.length]!; Object.assign(p, { x: x + Math.random() - 0.5, y: 0.25, z: z + Math.random() - 0.5, t: 0, s, vx: (Math.random() - 0.5) * 0.7, vz: (Math.random() - 0.5) * 0.7 }); }
   private stepPuffs(dt: number) { for (const p of this.puffs) if (p.t < 2) { p.t += dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 0.45; } }
   resize() {
-    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.tier.pixel)); this.renderer.setSize(w, h, false); if (this.post) { const d = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.post.size(d.x, d.y); } this.camera.aspect = w / h;
+    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.tier.pixel) * this.gov.scale); this.renderer.setSize(w, h, false); if (this.post) { const d = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.post.size(d.x, d.y); } this.camera.aspect = w / h;
     this.camera.fov = w < h ? 68 : 54; this.camera.clearViewOffset();
     // إزاحة المشهد بعيدًا عن لوحة الواجهة في شاشات التحميل والتوزيع والقائمة
     const port = w < h, f = { loading: port ? [0, 0.265] : [-0.17, 0], serve: port ? [0, 0.22] : [-0.17, 0.02], menu: port ? [0, 0.16] : [-0.17, 0], book: port ? [0, 0] : [-0.2, 0], extra: port ? [0, 0] : [-0.2, 0], garage: port ? [0, 0.27] : [-0.17, 0], paper: port ? [0, 0] : [-0.2, 0], diary: port ? [0, 0] : [-0.2, 0], report: port ? [0, 0] : [-0.2, 0], drive: [0, 0] }[this.state];
@@ -437,7 +444,7 @@ export class Game {
   }
   private lerpBody(a: number): Body { const p = this.prev, b = this.body, o = { ...b }; for (const k of ['x', 'z', 'steer', 'roll', 'pitch', 'tRoll', 'tPitch'] as const) o[k] = lerp(p[k], b[k], a); o.h = p.h + wrap(b.h - p.h) * a; o.th = p.th + wrap(b.th - p.th) * a; return o; }
   frame(dt: number) {
-    if (this.lost) return;
+    if (this.lost) return; this.retune(); if (this.paused) { if (this.idle++ % 6) return; } else this.idle = 0; // في الإيقاف: عشر صور بالثانية تكفي وتوفّر البطارية
     const run = !this.paused; const real = dt; if (this.stop > 0) { this.stop -= dt; dt *= 0.12; }
     if (run) { this.acc = Math.min(this.acc + dt, 0.12); while (this.acc >= STEP) { this.step(); this.acc -= STEP; } }
     const b = this.lerpBody(run ? this.acc / STEP : 1); this.rig.pose(b, run ? dt : 0);

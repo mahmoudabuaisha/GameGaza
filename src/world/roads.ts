@@ -87,9 +87,17 @@ export class Roads {
       const d = Math.sqrt(ex * ex + ez * ez) - hw; if (d < bd) { bd = d; at = i; bt = t; }
     };
     if (!wide) { const c = this.grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)); if (c) for (const [e, k] of c) test(this.first[e]! + k - 1); }
-    if (at < 0) for (let i = 0; i < n; i++) test(i);
+    if (at < 0) for (const i of this.around(x, z, n)) test(i);
     if (at < 0) return null;
     const o = at * 7, dx = S[o + 2]!, dz = S[o + 3]!, l = Math.sqrt(S[o + 4]!); return { d: bd, hw: S[o + 5]!, x: S[o]! + dx * bt, z: S[o + 1]! + dz * bt, dx: dx / l, dz: dz / l, edge: S[o + 6]! };
+  }
+  /** المقاطع التي يمكن أن يكون أحدها الأقرب لأي نقطة في خلية: تُحسب مرة لكل خلية، والنتيجة مطابقة لفحص الكل. */
+  private zones = new Map<number, number[]>();
+  private around(x: number, z: number, n: number): number[] {
+    const Z = 24, cx = Math.floor(x / Z), cz = Math.floor(z / Z), key = cx * 65536 + cz, hit = this.zones.get(key); if (hit) return hit;
+    const S = this.segs!, mx = (cx + 0.5) * Z, mz = (cz + 0.5) * Z, D = new Float64Array(n); let best = Infinity;
+    for (let i = 0; i < n; i++) { const o = i * 7, dx = S[o + 2]!, dz = S[o + 3]!, t = clamp(((mx - S[o]!) * dx + (mz - S[o + 1]!) * dz) / S[o + 4]!, 0, 1), d = Math.hypot(mx - S[o]! - dx * t, mz - S[o + 1]! - dz * t) - S[o + 5]!; D[i] = d; if (d < best) best = d; }
+    const out: number[] = []; for (let i = 0; i < n; i++) if (D[i]! <= best + Z * 1.4143) out.push(i); this.zones.set(key, out); return out;
   }
   /** كل المقاطع في مصفوفة واحدة متراصّة: بداية، ومتجه، وطول مربّع، ونصف عرض، ورقم الشارع. */
   private segs: Float64Array | null = null; private first: number[] = [];

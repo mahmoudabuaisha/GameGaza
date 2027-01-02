@@ -1,6 +1,7 @@
 import { reaches } from '../../src/world/buildings';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fresh, migrate } from '../../src/core/save';
+import { Governor } from '../../src/core/quality';
 import { Pad } from '../../src/core/pad';
 import { Neighbours } from '../../src/gameplay/neighbours';
 import { newBody } from '../../src/vehicles/physics';
@@ -41,4 +42,30 @@ it('جمل الجيران الجديدة باللغتين', () => { for (const k
 describe('ساحات التوزيع والمعالم', () => {
   const long: [number, number][] = [[-40, 5], [40, 5], [40, 15], [-40, 15]];
   it('مبنى طويل يقطع الساحة يُستبعد وإن بعدت زواياه', () => { expect(reaches(long, 0, 0, 9)).toBe(true); expect(reaches(long, 0, 10, 1)).toBe(true); expect(reaches(long, 0, -5, 9)).toBe(false); });
+});
+
+describe('مراقب الأداء', () => {
+  /** جهاز وهمي: وقت ثابت للمعالج، ووقت رسم يتبع مساحة الصورة والمؤثرات، وسقف للشاشة. */
+  const device = (o: { cpu: number; fill: number; cap: number; saves?: number }, target = 60, floor = 48) => {
+    let scale = 1, level = 0; const log: string[] = [], g = new Governor(target, floor, (s) => { scale = s; log.push(`s${s}`); }, (n) => { level = n; log.push(`l${n}`); });
+    const fps = () => Math.min(o.cap, 1000 / (o.cpu + o.fill * scale * scale * (1 - level * (o.saves ?? 0.2))));
+    return { log, fps, get scale() { return scale; }, get level() { return level; }, o, /** يرجع نسبة الوقت فوق عدد معيّن */ play(sec: number, over = 0) { let ok = 0; for (let t = 0; t < sec; ) { const dt = 1 / fps(); if (fps() > over) ok += dt; g.frame(dt); t += dt; } return ok / sec; } };
+  };
+  it('جهاز قوي: لا يتغير شيء', () => { const d = device({ cpu: 3, fill: 8, cap: 60 }); d.play(60); expect(d.log).toEqual([]); });
+  it('كرت شاشة متوسط: تنزل الدقة وحدها حتى يثبت قرب 60، بلا إطفاء مؤثر', () => { const d = device({ cpu: 3, fill: 24, cap: 60 }); d.play(10); expect(d.play(90, 54)).toBeGreaterThan(0.93); expect(d.level).toBe(0); expect(d.scale).toBeLessThan(1); });
+  it('زحمة عابرة: ترجع الدقة كاملة بعدها', () => { const d = device({ cpu: 3, fill: 24, cap: 60 }); d.play(15); expect(d.scale).toBeLessThan(1); d.o.fill = 9; d.play(60); expect(d.scale).toBe(1); });
+  it('لا يتأرجح على الحد: تغييرات قليلة في ثلاث دقائق', () => { const d = device({ cpu: 3, fill: 19, cap: 60 }); d.play(180); expect(d.log.length).toBeLessThan(16); });
+  it('جهاز ضعيف جدًا: تُطفأ المؤثرات بالترتيب', () => { const d = device({ cpu: 3, fill: 90, cap: 60 }); d.play(60); expect(d.log.filter((x) => x[0] === 'l')).toEqual(['l1', 'l2', 'l3']); expect(d.fps()).toBeGreaterThan(40); });
+  it('شاشة مقفلة على 30: ترجع الجودة كاملة ولا يعود يجرّب', () => { const d = device({ cpu: 3, fill: 8, cap: 30 }); d.play(60); expect(d.scale).toBe(1); expect(d.level).toBe(0); const n = d.log.length; d.play(60); expect(d.log.length).toBe(n); });
+  it('جوال في وضع التوفير على 30: لا يُطفأ أي مؤثر', () => { const d = device({ cpu: 6, fill: 10, cap: 30 }, 45, 27); d.play(60); expect(d.scale).toBe(1); expect(d.log.some((x) => x[0] === 'l')).toBe(false); });
+});
+describe('أقرب شارع', () => {
+  it('الفهرس المكاني يعطي نتيجة فحص كل المقاطع نفسها', async () => {
+    const { Roads } = await import('../../src/world/roads'), map = (await import('../../src/data/maps/khan.json')).default as never, R = new Roads(map); let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 1500; i++) {
+      const x = (r() - 0.5) * 2600, z = (r() - 0.5) * 2600, got = R.nearest(x, z, true)!; let best = Infinity;
+      for (const e of R.edges) for (let k = 1; k < e.pts.length; k++) { const [ax, az] = e.pts[k - 1]!, [bx, bz] = e.pts[k]!, dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t) - e.hw); }
+      expect(got.d).toBeCloseTo(best, 6);
+    }
+  });
 });

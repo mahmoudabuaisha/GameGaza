@@ -37,6 +37,8 @@ export interface Crossing { s: number; person: Person; side: number; t: number; 
 
 export const FONT = 'Rakkas';
 
+/** بعد هذه المسافة تُرسم كتلة المباني بجدار واحد لكل ضلع: الشباك هناك بضعة بكسلات وسط الغبار. */
+const FAR = 125;
 export class World {
   group = new THREE.Group();
   roads: Roads;
@@ -109,7 +111,9 @@ export class World {
     for (const q of built.rubble) { I.put('rubble', q.x, 0, q.z, r() * 6, q.s); I.put('skirt', q.x, 0.05, q.z, r() * 6, q.s * 9.5); }
     const busy = (x: number, z: number, m = 0) => clears.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + m);
     const boxes = built.polys.map((q) => { const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]); return [Math.min(...xs, xs[0]! - 4), Math.max(...xs, xs[0]! + 4), Math.min(...zs, zs[0]! - 4), Math.max(...zs, zs[0]! + 4)] as const; });
-    const inside = (x: number, z: number) => built.polys.some((q, n) => { const bx = boxes[n]!; if (x < bx[0] || x > bx[1] || z < bx[2] || z > bx[3]) return false; let c2 = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i]!, b = q[j]!; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c2 = !c2; } return c2 || Math.hypot(q[0]![0] - x, q[0]![1] - z) < 4; });
+    // فهرس خلايا: كل نقطة تفحص المباني القريبة منها وحدها
+    const cells = new Map<number, number[]>(), none: number[] = [], ck = (i: number, j: number) => i * 65536 + j; boxes.forEach((b, n) => { for (let i = Math.floor(b[0] / 32); i <= Math.floor(b[1] / 32); i++) for (let j = Math.floor(b[2] / 32); j <= Math.floor(b[3] / 32); j++) { const k = ck(i, j), c = cells.get(k); if (c) c.push(n); else cells.set(k, [n]); } });
+    const inside = (x: number, z: number) => (cells.get(ck(Math.floor(x / 32), Math.floor(z / 32))) ?? none).some((n) => { const q = built.polys[n]!, bx = boxes[n]!; if (x < bx[0] || x > bx[1] || z < bx[2] || z > bx[3]) return false; let c2 = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i]!, b = q[j]!; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c2 = !c2; } return c2 || Math.hypot(q[0]![0] - x, q[0]![1] - z) < 4; });
     this.life(r, busy, inside, clears);
     { const kerbs = makeKerbs(this.roads, level.seed, 0.25 + th.ruin * 1.6, wet), covers = makeCovers(this.roads, level.seed); for (const m of [kerbs, covers]) if (m) this.group.add(m); }
     const yard = makeWalls(this.roads, level.seed, th.walls, busy, inside, tier.shadow > 0), walled = new Set(yard.lines.map((q) => `${Math.round(q.x / 3)},${Math.round(q.z / 3)}`)), onWall = (x: number, z: number) => { for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (walled.has(`${Math.round(x / 3) + a},${Math.round(z / 3) + b}`)) return true; return false; }; if (yard.mesh) this.group.add(yard.mesh);
@@ -375,8 +379,12 @@ export class World {
     this.sun.shadow.map?.dispose();
   }
   private blocks!: THREE.Group;
-  /** كتل المباني التي ابتلعها الغبار تمامًا لا تُرسم. */
-  haze(eye: THREE.Vector3, fog: number) { const R = 2.15 / fog; for (const o of this.blocks.children) { const b = (o as THREE.Mesh).geometry.boundingSphere!; o.visible = b.center.distanceTo(eye) - b.radius < R; } }
+  /** كتل المباني التي ابتلعها الغبار تمامًا لا تُرسم، والبعيدة تُرسم من نسختها الخفيفة. */
+  haze(eye: THREE.Vector3, fog: number) {
+    const R = 2.15 / fog;
+    for (const o of this.blocks.children) { const b = (o as THREE.Mesh).geometry.boundingSphere!, d = b.center.distanceTo(eye) - b.radius, far = o.userData.far as THREE.Mesh | undefined; if (o.userData.twin) continue; if (!far) { o.visible = d < R; continue; }
+      const lite = d > (far.visible ? FAR - 12 : FAR); far.visible = lite && d < R; o.visible = !lite; }
+  }
   setZone(site: Site | null) {
     this.zone.visible = !!site;
     if (site) { this.zone.position.set(site.pose.x, 0, site.pose.z); this.zone.rotation.y = site.pose.h; this.lamp?.position.set(site.center[0], 4.4, site.center[1]); }

@@ -19,10 +19,19 @@ class Quads {
     this.tri(A, B, C, [u0, vb], [u1, vb], [u1, vt], lo, lo, c);
     this.tri(A, C, D, [u0, vb], [u1, vt], [u0, vt], lo, c, c);
   }
+  /** جدار بلون واحد، لأنقاض بعيدة. */
+  skirt(p1: P, p0: P, y: number, c: RGB) { const u: P = [0.012, 0.012], A = [p1[0], 0, p1[1]], B = [p0[0], 0, p0[1]], C = [p0[0], y, p0[1]], D = [p1[0], y, p1[1]]; this.tri(A, B, C, u, u, u, c); this.tri(A, C, D, u, u, u, c); }
   /** جدار واحد بخامة متكررة */
   tiled(p1: P, p0: P, y: number, bays: number, floors: number, c: RGB, o: number) {
     const u0 = (o % 4) / 4, u1 = u0 + bays / 4, v0 = (o >> 2) / 4, v1 = v0 + floors / 4, A = [p1[0], 0, p1[1]], B = [p0[0], 0, p0[1]], C = [p0[0], y, p0[1]], D = [p1[0], y, p1[1]], lo: RGB = [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8];
     this.tri(A, B, C, [u0, v0], [u1, v0], [u1, v1], lo, lo, c); this.tri(A, C, D, [u0, v0], [u1, v1], [u0, v1], lo, c, c);
+  }
+  /** سقف بلون واحد من نقطة مقصورة في خامة الجدران المتكررة. */
+  lid(poly: P[], y: number, c: RGB) {
+    for (const t of THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(p[0], p[1])), [])) {
+      const a = poly[t[0]!]!; let b = poly[t[1]!]!, d = poly[t[2]!]!; if ((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) > 0) [b, d] = [d, b];
+      this.tri([a[0], y, a[1]], [b[0], y, b[1]], [d[0], y, d[1]], [0.012, 0.012], [0.012, 0.012], [0.012, 0.012], c);
+    }
   }
   flat(poly: P[], y: number, tile: number, c: RGB, up = true) {
     const pts = poly.map((p) => new THREE.Vector2(p[0], p[1])), f = THREE.ShapeUtils.triangulateShape(pts, []);
@@ -105,6 +114,7 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
   const chunk = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = new Quads())); return c; };
   // مجسّم للظل فقط: جدار واحد لكل ضلع بدل مربع لكل شباك
   const castAt = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = casts.get(k); if (!c) casts.set(k, (c = new Quads())); return c; };
+  const lites = new Map<string, Quads>(), liteAt = (x: number, z: number) => { const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`; let c = lites.get(k); if (!c) lites.set(k, (c = new Quads())); return c; };
   const farAt = (x: number, z: number) => { const k = `${Math.floor(x / 260)},${Math.floor(z / 260)}`; let c = farQ.get(k); if (!c) farQ.set(k, (c = new Quads())); return c; };
   const clearOf = (p: P[]) => !clears.some((c) => reaches(p, c.x, c.z, c.r));
   const MARGIN = 3.1;
@@ -150,6 +160,7 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
       out.rubble.push({ x: cx, z: cz, s: Math.min(2.2, Math.sqrt(A) / 6.5) });
       const n = 2 + Math.floor(r() * 3), dir = r() * 6.28, lean = 0.07 + r() * 0.17, sink = r() * 6.28; const most = 1.9 / Math.max(...poly.map((v) => Math.hypot(v[0] - cx, v[1] - cz))); // أعلى ارتفاع لطرف البلاطة مهما كبر المبنى
       for (let k = 0; k < n; k++) { const z = 0.84 - k * 0.07, ox = Math.cos(sink) * k * 0.5, oz = Math.sin(sink) * k * 0.5, g = Math.min(lean * (0.5 + k * 0.5), most), d = dir + (r() - 0.5) * 1.5; q.slab(poly.map((v) => [cx + (v[0] - cx) * z + ox, cz + (v[1] - cz) * z + oz] as P), 0.55 + k * 0.5 + r() * 0.12, Math.cos(d) * g, Math.sin(d) * g, 0.24, [0.88, 0.85, 0.8]); }
+      { const p = poly.map((v) => [cx + (v[0] - cx) * 0.8, cz + (v[1] - cz) * 0.8] as P), L = liteAt(cx, cz); for (let i = 0; i < p.length; i++) L.skirt(p[(i + 1) % p.length]!, p[i]!, 0.6 + n * 0.5, [0.8, 0.77, 0.72]); L.lid(p, 0.6 + n * 0.5, [0.88, 0.85, 0.8]); }
       sh.flat(poly.map((v) => [cx + (v[0] - cx) * 0.8, cz + (v[1] - cz) * 0.8] as P), 0.6 + n * 0.5, TILE.roof, t);
       if (r() < 0.6) { // زاوية بقيت واقفة
         const i = Math.floor(r() * poly.length), e = poly[i]!, tone2: RGB = pick(r, ROOMS); for (const j of [i - 1, i + 1]) { const o = poly[(j + poly.length) % poly.length]!, L = Math.hypot(o[0] - e[0], o[1] - e[1]), k = Math.min(1, 3.3 / (L || 1)), w: P = [e[0] + (o[0] - e[0]) * k, e[1] + (o[1] - e[1]) * k], h = FH * (1 + Math.floor(r() * 2)); for (let y = 0; y < h; y += FH) { const [a, b] = j < i ? [e, w] : [w, e], top = Math.min(h, y + FH); q.wall(a, b, y, top, r() < 0.5 ? TILE.cracked : TILE.broken, t); q.wall(b, a, y, top, TILE.plain, tone2); } sh.wall(e, w, 0, h, TILE.plain, t); }
@@ -158,7 +169,11 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
     if (back) { // بعيد عن مسار المهمة: جدران كاملة بخامة متكررة وسترة وسطح
       const w = farAt(cx, cz), o = Math.floor(r() * 16), H = floors * FH;
       for (let i = 0; i < poly.length; i++) { const p0 = poly[i]!, p1 = poly[(i + 1) % poly.length]!, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (L < 0.4) continue; w.tiled(p1, p0, H, Math.max(1, Math.round(L / 3.4)), floors, clad ? front : t, o + i); q.wall(p1, p0, H, H + 0.8, TILE.plain, t); }
-      q.flat(poly, H + 0.25, TILE.roof, t); if (near) out.roofs.push({ x: cx + (poly[0]![0] - cx) * 0.55, y: H + 0.2, z: cz + (poly[0]![1] - cz) * 0.55, r: Math.sqrt(A) / 2 }); return;
+      liteAt(cx, cz).lid(poly, H + 0.8, t); q.flat(poly, H + 0.25, TILE.roof, t); if (near) out.roofs.push({ x: cx + (poly[0]![0] - cx) * 0.55, y: H + 0.2, z: cz + (poly[0]![1] - cz) * 0.55, r: Math.sqrt(A) / 2 }); return;
+    }
+    { // النسخة البعيدة: جدار واحد لكل ضلع بعدد الطوابق والشبابيك نفسه. الرقم من الموضع حتى لا يتغير تسلسل العشوائية
+      const L = liteAt(cx, cz), H = floors * FH, o = Math.abs(Math.floor(cx * 7 + cz * 3)) % 16;
+      for (let i = 0; i < poly.length; i++) { const p0 = poly[i]!, p1 = poly[(i + 1) % poly.length]!, l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (l > 0.4) L.tiled(p1, p0, H + 0.6, Math.max(1, Math.round(l / 3.4)), floors, clad ? front : t, o + i); } L.lid(poly, H + 0.6, t);
     }
     const frame = near && kind < th.ruin + th.bare && floors > 1; // هيكل مكشوف الأعمدة
     const cutFrom = frame ? (r() < 0.45 ? 0 : 1 + Math.floor(r() * (floors - 1))) : floors;
@@ -252,10 +267,13 @@ export function makeBuildings(map: MapData, roads: Roads, clears: Clear[], seed:
   }
 
   const mat = facadeSkin(weather(new THREE.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: 0.94, ...(lit && { emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: 1.1 }) }), { size: 7, amount: 0.62, bump: detail ? 0.026 : 0, dust: 0.5 }), sun, detail), sm = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75, vertexColors: true });
-  for (const q of chunks.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), mat); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   for (const q of casts.values()) if (q.pos.length) { const m = new THREE.Mesh(q.geometry(), castOnly); m.castShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   out.material = mat;
   const fm = facadeSkin(weather(new THREE.MeshStandardMaterial({ map: farWall(facade), vertexColors: true, roughness: 0.94, ...(lit && { emissiveMap: farWall(lit), emissive: 0xffffff, emissiveIntensity: 1.1 }) }), { size: 7, amount: 0.62, dust: 0.5, bump: 0 }), sun, false, true);
+  for (const [k, q] of chunks) if (q.pos.length) {
+    const m = new THREE.Mesh(q.geometry(), mat), L = lites.get(k); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m);
+    if (L?.pos.length) { const f = new THREE.Mesh(L.geometry(), fm); f.matrixAutoUpdate = false; f.visible = false; f.userData.twin = true; m.userData.far = f; out.group.add(f); }
+  }
   for (const q of farQ.values()) { const m = new THREE.Mesh(q.geometry(), fm); m.receiveShadow = true; m.matrixAutoUpdate = false; out.group.add(m); }
   if (signQ.pos.length) { const m = new THREE.Mesh(signQ.geometry(), sm); m.matrixAutoUpdate = false; out.group.add(m); }
   return out;

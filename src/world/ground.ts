@@ -80,10 +80,11 @@ float nv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
 export function makeGround(roads: Roads, texSize: number, tint = 0xffffff, wet = false, rich = true): THREE.Group {
   const g = new THREE.Group();
   const layer = (geom: THREE.BufferGeometry, m: THREE.MeshStandardMaterialParameters, order: number, transparent = false) => {
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, depthWrite: order === -10, transparent, polygonOffset: true, polygonOffsetFactor: -(order + 10), polygonOffsetUnits: -(order + 10) * 6, ...m });
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, depthWrite: !transparent, transparent, polygonOffset: true, polygonOffsetFactor: -(order + 10), polygonOffsetUnits: -(order + 10) * 6, ...m });
     if (rich && m.map && !transparent) vary(mat, order === -10 ? 0.23 : 0.6, wet ? 0.9 : 0.6); if (wet && order === -8) mirror(mat, 0.62, rich ? '(.12 + .88 * smoothstep(.5, .74, macro))' : '.3');
     const mesh = new THREE.Mesh(geom, mat);
-    mesh.renderOrder = order; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; g.add(mesh);
+    // الأعلى أولًا وبعد كل المجسمات: الإسفلت ثم الحافة ثم الرصيف ثم الرمل. كل بكسل تُحسب إضاءته مرة واحدة بدل أربع مرات تحت بعضها
+    mesh.renderOrder = transparent ? order : -order - 6; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; g.add(mesh);
   };
   const sandTex = sand(texSize), xs = roads.nodes.map((n) => n[0]), zs = roads.nodes.map((n) => n[1]);
   const x0 = Math.min(...xs) - 500, x1 = Math.max(...xs) + 500, z0 = Math.min(...zs) - 500, z1 = Math.max(...zs) + 500, W = 11;

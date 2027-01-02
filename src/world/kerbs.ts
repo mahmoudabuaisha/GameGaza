@@ -11,10 +11,10 @@ class Strip {
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
 }
 /** أجزاء الحافة المكشوفة على بُعد off من محور الشارع: خارج كل شارع آخر، وبعيدًا عن المواقع. */
-function runs(roads: Roads, pts: P[], off: number, ok: (x: number, z: number, s: number) => boolean, step = 0.8, min = 1.5): P[][] {
+function runs(roads: Roads, pts: P[], off: number, ok: (x: number, z: number, s: number) => boolean, step = 0.8, min = 1.5, lo = 0, hi = Infinity): P[][] {
   const p = new Path(pts), out: P[][] = []; let from = -1;
-  for (let s = 0; ; s += step) {
-    const end = s >= p.length, q = p.at(Math.min(s, p.length)), x = q.x - q.dz * off, z = q.z + q.dx * off, on = !end && roads.nearest(x, z, true)!.d > -0.02 && ok(x, z, s);
+  for (let s = lo; ; s += step) {
+    const end = s >= p.length || s >= hi, q = p.at(Math.min(s, p.length)), x = q.x - q.dz * off, z = q.z + q.dx * off, on = !end && roads.nearest(x, z, true)!.d > -0.02 && ok(x, z, s);
     if (on && from < 0) from = s; if (!on && from >= 0) { if (s - from > min) { const t = trim(pts, from, Math.max(0, p.length - s + step)); if (t.length > 1) out.push(shift(t, off)); } from = -1; }
     if (end) return out;
   }
@@ -83,7 +83,7 @@ export function makeWalls(roads: Roads, seed: number, share: number, busy: (x: n
     for (const side of [1, -1]) { const at = (s: number) => plots[Math.floor(s / 13) * 2 + (side > 0 ? 0 : 1)]!, off = side * (e.hw + 3.35);
       let cur = -1; for (const line of plots.flatMap((_, i) => { cur = i; return i % 2 === (side > 0 ? 0 : 1) ? [cur] : []; })) {
         const s0 = Math.floor(line / 2) * 13, pl = at(s0); if (!pl?.on || s0 > e.len) continue;
-        for (const w of runs(roads, e.pts, off, (x, z, s) => s >= s0 && s < s0 + 12.9 && !(s > s0 + pl.gate && s < s0 + pl.gate + 2) && roads.nearest(x, z, true)!.d > 3 && !busy(x, z, 1.5) && !inside(x, z), 0.6, 3.6)) {
+        for (const w of runs(roads, e.pts, off, (x, z, s) => s >= s0 && s < s0 + 12.9 && !(s > s0 + pl.gate && s < s0 + pl.gate + 2) && roads.nearest(x, z, true)!.d > 3 && !busy(x, z, 1.5) && !inside(x, z), 0.6, 3.6, s0, s0 + 13)) {
           const b = shift(w, side * 0.16); let u = 0; const v0 = pl.half ? 0.01 : 0.51, v1 = v0 + Math.min(0.48, pl.h * 0.27);
           const f = (p: P, y: number) => [p[0], y, p[1]], face = (x: P, X: P, y0: number, z: P, Z: P, y1: number, uv: [number, number, number, number], k: number) => (side > 0 ? st.quad(f(X, y0), f(x, y0), f(z, y1), f(Z, y1), [uv[2], uv[1], uv[0], uv[3]], k) : st.quad(f(x, y0), f(X, y0), f(Z, y1), f(z, y1), uv, k));
           for (let i = 1; i < w.length; i++) { const p0 = w[i - 1]!, p1 = w[i]!, b0 = b[i - 1]!, b1 = b[i]!, l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), u1 = u + l / 2.05; face(p0, p1, 0, p0, p1, pl.h, [u, v0, u1, v1], 1); face(b1, b0, 0, b1, b0, pl.h, [u1, v0, u, v1], 0.9); face(p0, p1, pl.h, b0, b1, pl.h, [u, v0 + 0.3, u1, v0 + 0.33], 1.1); u = u1; for (let k = 0; k <= l; k += 2.5) lines.push({ x: p0[0] + ((p1[0] - p0[0]) * k) / l, z: p0[1] + ((p1[1] - p0[1]) * k) / l, r: 0.6 }); }
