@@ -1,29 +1,34 @@
-// صور صفحة التعريف من اللعبة نفسها، دون واجهة. يحتاج npm run dev:  node tools/shots.mjs [اسم ...]
+// صور الصفحة الرئيسية من «نعمّرها» نفسها، دون واجهة. يحتاج npm run dev:  node tools/shots.mjs [اسم ...]
+// لكل شارع صورتان من نفس المكان: قبل وبعد. وللباقي لحظة من اللعب.
 import { chromium } from 'playwright';
-const SHOTS = { // اسم: [مهمة، حالة، ثوانٍ، عرض، ارتفاع]
-  hero: ['rimal-1', 'menu', 0, 1600, 1000], load: ['rimal-1', 'load', 0, 960, 720], drive: ['deir-1', 'drive', 24, 960, 720], serve: ['shati-3', 'serve', 0, 960, 720],
-  water: ['rimal-1', 'life', 'water', 1200, 750],
-  rimal: ['rimal-3', 'lm', 0, 960, 600, [0.5, 5, 3]], shati: ['shati-1', 'lm', 0, 960, 600, [0.55, 4.5, 2]], nasr: ['nasr-2', 'lm', 0], shujaiya: ['shujaiya-1', 'lm', 0, 960, 600, [0.62, 3.2, 6.5]], jabalia: ['jabalia-1', 'lm', 0, 960, 600, [1.15, 6, 8]], nuseirat: ['nuseirat-1', 'lm', 0], zawaida: ['zawaida-1', 'lm', 0, 960, 600, [0.55, 7, 2]], deir: ['deir-2', 'lm', 0], khan: ['khan-1', 'lm', 0], mawasi: ['mawasi-3', 'drive', 24],
-};
-const want = process.argv.slice(2), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-for (const [name, [m, mode, sec, w = 960, h = 600, cam = [1, 6, 4.5]]] of Object.entries(SHOTS)) {
-  if (want.length && !want.includes(name)) continue;
-  const p = await b.newPage({ viewport: { width: w, height: h } });
-  await p.addInitScript(() => localStorage.setItem('be-human-aid', JSON.stringify({ version: 3, stars: {}, settings: { quality: 'high' } })));
-  await p.goto('http://localhost:5173/play/?dev'); await p.waitForFunction(() => window.__aid, null, { timeout: 60000 });
-  await p.evaluate(async ([m, mode, sec, cam]) => {
-    const { game: g, run } = window.__aid; window.__hold = true; await g.toPaper(m); if (mode === 'menu') { g.toMenu(); } else { g.toLoading(); g.arrange(); if (mode !== 'load') { g.startDrive(); run(mode === 'serve' ? 500 : mode === 'lm' || mode === 'life' ? 1 : sec); if (mode === 'serve') for (let i = 0; i < 200; i++) g.step(); } }
-    if (mode !== 'serve') g.camera.clearViewOffset(); g.camera.updateProjectionMatrix(); g.resize = () => {}; if (mode === 'drive') g.chev.scale.set(0, 0, 0); for (let i = 0; i < 9; i++) g.frame(0.016);
-    if (mode === 'serve') { const e = g.siteAt(-5.2, 8), t = g.siteAt(-1.6, 0); g.updateCamera = () => {}; g.camera.clearViewOffset(); g.camera.position.set(e.x, 2.5, e.z); g.camera.lookAt(t.x, 1.3, t.z); g.camera.updateMatrixWorld(); g.frame(0); }
-    if (mode === 'life') { // محطة حياة يومية من الشارع
-      const W = g.world, st = W.stations.find((s) => s.kind === sec), q = W.pose(st.s), l = Math.hypot(q.x - st.x, q.z - st.z), ux = (q.x - st.x) / l, uz = (q.z - st.z) / l; g.updateCamera = () => {}; g.chev.scale.set(0, 0, 0); g.camera.position.set(st.x + ux * 7.5 - uz * 3, 2.6, st.z + uz * 7.5 + ux * 3); g.camera.lookAt(st.x, 1.1, st.z); g.camera.updateMatrixWorld(); W.crowd.update(0.01, st.x, st.z, 85); W.props.update(st.x, st.z, 1); g.frames = 1; g.present(0, false);
-    }
-    if (mode === 'lm') { // من الشارع نحو معلم الخط
-      const L = g.level.landmark, n = g.world.roads.nearest(L.at[0], L.at[1], true), d = Math.hypot(n.x - L.at[0], n.z - L.at[1]), R = (L.radius * 1.5 + 8) * cam[0], sun = g.world.sun; g.updateCamera = () => {}; g.camera.position.set(L.at[0] + ((n.x - L.at[0]) / d) * R + 6 * cam[0], cam[1], L.at[1] + ((n.z - L.at[1]) / d) * R); g.camera.lookAt(L.at[0], cam[2], L.at[1]); g.camera.updateMatrixWorld();
-      g.world.props.update(L.at[0], L.at[1], 1); sun.target.position.set(L.at[0], 0, L.at[1]); sun.position.copy(sun.userData.dir).multiplyScalar(110).add(sun.target.position); sun.target.updateMatrixWorld(); g.world.crowd.update(0.01, L.at[0], L.at[1], 85); g.frames = 1; g.frame(0);
-    }
-  }, [m, mode, sec, cam]);
-  await p.addStyleTag({ content: '#ui{display:none!important}' });
-  await p.screenshot({ path: name === 'hero' ? 'public/hero.jpg' : `public/shots/${name}.jpg`, type: 'jpeg', quality: name === 'hero' ? 76 : 70 }); await p.close(); console.log(name);
+const LINES = ['rimal', 'shati', 'nasr', 'shujaiya', 'jabalia', 'nuseirat', 'zawaida', 'deir', 'khan', 'mawasi'];
+const ACTS = { dig: ['rimal', 'rubble'], load: ['nasr', 'house'], build: ['deir', 'house'], sheep: ['khan', 'odd'], cake: ['rimal', 'odd'], pigeons: ['nasr', 'odd'], melon: ['nuseirat', 'odd'] };
+const want = process.argv.slice(2), on = (n) => !want.length || want.includes(n), street = (done, awning = 0) => ({ left: done ? 0 : 10, done: { rubble: done, house: done, plot: done, odd: done }, windows: done ? [true, true, true, true] : [], trees: done ? [true, true, true] : [], touches: done ? ['lights', 'trees', 'mural', 'tea', 'solar'] : [], awning, evening: false, party: false, before: 'data:image/jpeg;base64,AA' });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+async function open(line, mine, w, h) {
+  const p = await b.newPage({ viewport: { width: w, height: h } }), st = Object.fromEntries(LINES.map((l) => [l, l === line ? mine : street(true)]));
+  await p.addInitScript((o) => { localStorage.setItem('nammerha', o); localStorage.setItem('be-human-aid', JSON.stringify({ version: 3, stars: {}, settings: { quality: 'high', taught: true } })); }, JSON.stringify({ v: 2, money: 0, cur: line, firm: ['digger'], trips: 1, kg: 1, st }));
+  await p.goto('http://localhost:5173/nammerha/?dev'); await p.waitForFunction(() => window.__aid && document.body.dataset.state === 'street', null, { timeout: 90000 }); await p.evaluate(() => { window.__hold = true; const g = window.__aid.game; g.gov.frame = () => {}; }); await p.addStyleTag({ content: '#ui{display:none!important}' }); return p;
+}
+/** كاميرا ثابتة: [مكان، هدف] بإحداثيات الشارع أو المقطورة. */
+const frame = (p, from) => p.evaluate((from) => {
+  const g = window.__aid.game, V = g.camera.position.constructor, set = (e, t) => { g.camera.clearViewOffset(); g.camera.fov = 50; g.camera.updateProjectionMatrix(); g.camera.position.copy(e); g.camera.lookAt(t); g.camera.updateMatrixWorld(); }; g.resize = () => {}; g.chev.visible = false;
+  if (from === 'street') { g.rig.group.visible = g.abu.visible = false; const [e, t] = g.street.eye('all', false); g.updateCamera = () => set(e, t); }
+  else if (from === 'trailer') { g.rig.group.updateMatrixWorld(true); const T = g.rig.trailer; g.updateCamera = () => set(T.localToWorld(new V(3.9, 3.1, -4.9)), T.localToWorld(new V(-0.1, 0.75, -1.5))); }
+  for (let i = 0; i < 8; i++) { g.chev.visible = false; g.frame(0.016); }
+}, from);
+const save = async (p, path, quality) => { await p.screenshot({ path, type: 'jpeg', quality }); console.log(path); await p.close(); };
+for (const l of LINES) for (const done of [false, true]) {
+  const n = done ? 'after' : 'before'; if (!on(l)) continue; const hero = l === 'rimal';
+  const p = await open(l, street(done, LINES.indexOf(l) % 4), hero ? 1600 : 960, hero ? 1000 : 600); await frame(p, 'street'); if (hero) { await p.screenshot({ path: done ? 'public/hero.jpg' : 'public/hero-before.jpg', type: 'jpeg', quality: 72 }); } await save(p, `public/shots/${l}-${n}.jpg`, hero ? 58 : 68);
+}
+for (const [name, [l, j]] of Object.entries(ACTS)) {
+  if (!on(name)) continue; const s = street(false); if (j !== 'rubble') { s.left = 0; s.done.rubble = true; } if (j === 'odd') { s.done.house = s.done.plot = true; s.windows = [true, true, true, true]; s.trees = [true, true, true]; }
+  const p = await open(l, s, 960, 720); await p.evaluate(async ([name, j]) => {
+    const { game: g, run } = window.__aid; g.take(j); if (name === 'dig') { run(0.5, false); for (let i = 0; i < 3; i++) { g.drop(); run(1.5, false); } run(0.4, false); return; }
+    g.arrange(); if (name === 'load') return; g.startDrive(); if (name === 'build') { while (g.state === 'drive') run(3); run(5.2, false); return; } run(name === 'sheep' ? 9 : 7);
+  }, [name, j]);
+  if (j === 'odd') await frame(p, 'trailer'); else await p.evaluate(() => { const g = window.__aid.game, c = g.camera.clearViewOffset.bind(g.camera); g.resize = () => {}; for (let i = 0; i < 30; i++) { c(); g.camera.updateProjectionMatrix(); g.frame(g.state === 'reveal' ? 0.001 : 0.03); } });
+  await save(p, `public/shots/${name}.jpg`, 70);
 }
 await b.close();

@@ -21,7 +21,7 @@ let saving = null;
 async function saveAll() {
   const list = [...REST]; let failed = false;
   await Promise.all([0, 1, 2].map(async () => { for (let f; (f = list.shift()); ) try { await put(f); } catch { failed = true; } }));
-  if (!failed) for (const c of await self.clients.matchAll()) c.postMessage({ type: 'saved' });
+  if (!failed) for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage({ type: 'saved' });
 }
 self.addEventListener('message', (e) => { if (e.data?.type === 'save-all') { saving ??= saveAll().finally(() => { saving = null; }); e.waitUntil(saving); } });
 self.addEventListener('fetch', (e) => {

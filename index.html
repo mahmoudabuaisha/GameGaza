@@ -2,50 +2,53 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>وصلت المعونة: لعبة بي هيومان</title>
-<meta name="description" content="حمّل المقطورة، سوق في شوارع غزة، ووزّع على كل عيلة نصيبها. لعبة مجانية في المتصفح باسم بي هيومان، بالعربية والإنجليزية.">
-<meta property="og:title" content="وصلت المعونة"><meta property="og:description" content="حمّل المقطورة، سوق في شوارع غزة، ووزّع على كل عيلة نصيبها."><meta property="og:type" content="website"><meta property="og:image" content="./hero.jpg">
-<meta name="theme-color" content="#0f6d67"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-180.png">
+<title>نعمّرها: رجّع شوارع غزة شارع شارع</title>
+<meta name="description" content="مركبة ومقطورة وعشر شوارع. رحّل الركام، وانقل مواد البناء، وشوف الشارع يقوم قدامك. لعبة مجانية في المتصفح، بالعربية والإنجليزية.">
+<meta property="og:title" content="نعمّرها"><meta property="og:description" content="رحّل الركام، وانقل مواد البناء، وشوف الشارع يقوم قدامك."><meta property="og:type" content="website"><meta property="og:image" content="./hero.jpg">
+<meta name="theme-color" content="#1b2733"><link rel="icon" href="./nammerha.svg" type="image/svg+xml"><link rel="manifest" href="./nammerha.webmanifest"><link rel="apple-touch-icon" href="./icons/nammerha-180.png">
 <script>try{if((new URLSearchParams(location.search).get('lang')||localStorage.getItem('be-human-aid-lang'))==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';document.documentElement.style.visibility='hidden'}}catch(e){}</script>
 </head>
 <body>
 <header class="hero">
-  <div class="tarp">
-    <h1 data-en="The Aid Has Arrived">وصلت المعونة</h1>
-    <p data-en="Load the trailer, take Gaza's streets gently, and hand every family their share.">حمّل المقطورة، سوق في شوارع غزة على مهلك، ووزّع على كل عيلة نصيبها.</p>
-    <a class="tape" href="./play/" data-en="Play now">العب الآن</a>
+  <div class="ply">
+    <h1 data-en="Nammerha">نعمّرها</h1>
+    <p data-en="“We’ll build it back.” You have a pickup, a trailer and ten streets. Haul the rubble, bring the materials, and watch the street rise in front of you.">معك بكب ومقطورة وعشر شوارع. رحّل الركام، وجيب المواد، وشوف الشارع يقوم قدامك.</p>
+    <a class="tape" href="./nammerha/" data-en="Play now">العب الآن</a>
     <p class="small" data-en="In your browser, free, with no download, account or ads. After the first visit it also works offline.">بالمتصفح، مجانية، بلا تنزيل ولا حساب ولا إعلانات. وبعد أول مرة بتشتغل بدون نت.</p>
     <button class="lang" id="lang" lang="en">English</button>
   </div>
-  <img src="./hero.jpg" width="1600" height="1000" alt="بكب أبيض يجر مقطورة معونات أمام المخزن، وأبو العبد واقف على درجتها الخلفية" data-en-alt="A white pickup towing an aid trailer outside the depot, with Abu al-Abed standing on the rear step">
+  <div class="ba" id="herocmp" dir="ltr">
+    <img src="./hero.jpg" width="1600" height="1000" alt="الشارع بعد العمار: مخبز بمظلة مخططة، وشجر، وحبال لمبات، وملعب للأولاد" data-en-alt="The street rebuilt: a bakery with a striped awning, trees, string lights and a playground">
+    <img class="was" src="./hero-before.jpg" width="1600" height="1000" alt="نفس الشارع قبل العمار: كومين ركام مكان المخبز والملعب" data-en-alt="The same street before: two heaps of rubble where the bakery and playground will stand">
+    <b class="l" data-en="Before">قبل</b><b class="r" data-en="After">بعد</b><i></i>
+    <input type="range" min="0" max="100" value="50" aria-label="اسحب لتقارن الشارع قبل وبعد" data-en-label="Drag to compare the street before and after">
+  </div>
 </header>
 <main>
   <section class="run" aria-labelledby="run">
-    <h2 id="run" data-en="From the depot to the doorstep">من المخزن لباب الدار</h2>
+    <h2 id="run" data-en="From heap to street">من كوم لشارع</h2>
     <ol>
-      <li><img loading="lazy" src="./shots/load.jpg" width="960" height="720" alt="المقطورة من فوق، وعليها شوالات رز وكراتين زيت ومعلبات" data-en-alt="The trailer from above, stacked with rice sacks, oil and tins"><h3 data-en="Load">حمّل</h3><p data-en="Heavy low and forward, fragile on top. How you stack it decides how it rides.">الثقيل تحت وقدّام، والهش فوق. ترتيبك بيحدّد كيف بتمشي المقطورة.</p></li>
-      <li><img loading="lazy" src="./shots/drive.jpg" width="960" height="720" alt="المركبة تقترب من تقاطع بين بيوت ونخيل" data-en-alt="The pickup nearing a junction between houses and palms"><h3 data-en="Drive">سوق</h3><p data-en="Potholes, mud, puddles and market days. People always have right of way.">حفر وطين وبرك وأيام سوق. والناس إلهم الأولوية دايمًا.</p></li>
-      <li><img loading="lazy" src="./shots/serve.jpg" width="960" height="720" alt="طابور منظم عند شادر التوزيع، وسمر عند الطاولة" data-en-alt="An orderly line at the delivery canopy, with Samar at the table"><h3 data-en="Hand out">وزّع</h3><p data-en="Read the family card and choose the right parcel. Nobody loses their share if you slip.">اقرأ بطاقة العيلة واختار الطرد المناسب. وإذا غلطت، ما حدا بيخسر حصته.</p></li>
+      <li><img loading="lazy" src="./shots/dig.jpg" width="960" height="720" alt="جرّافة صفرا بتنزّل الركام بالمقطورة، وأبو العبد واقف على درجتها" data-en-alt="A yellow digger drops rubble into the trailer while Abu al-Abed stands on its step"><h3 data-en="Haul the rubble">رحّل</h3><p data-en="You choose where each scoop lands. A big load saves a trip, but it drops in the bends.">إنت بتختار وين تنزل كل نقلة. الحمل الكبير بيوفّر مشوار، بس بيوقع باللفّات.</p></li>
+      <li><img loading="lazy" src="./shots/load.jpg" width="960" height="720" alt="المقطورة من فوق وعليها شبابيك وشوالات إسمنت ورزم كتب" data-en-alt="The trailer from above, loaded with windows, cement sacks and bundles of books"><h3 data-en="Bring the materials">جيب المواد</h3><p data-en="Glass, ovens and saplings ride with you. A window that breaks on the way is fitted with plastic sheeting.">إزاز وأفران وشتلات. والشباك اللي بينكسر بالطريق بيتركّب مكانه نايلون.</p></li>
+      <li><img loading="lazy" src="./shots/build.jpg" width="960" height="720" alt="قهوة النخلات بدير البلح وقت الغروب، والفريق بيدخّل آخر الصناديق" data-en-alt="The Palms café in Deir al-Balah at sunset, with the crew carrying in the last boxes"><h3 data-en="Watch it rise">شوفها بتقوم</h3><p data-en="The place goes up piece by piece and the neighbours come back. Your pay goes on trees, lights and a bigger truck.">المكان بيطلع قطعة قطعة والجيران بيرجعوا. وأجرتك بتصير شجر ولمبات وشاحنة أكبر.</p></li>
     </ol>
   </section>
   <section class="lines" aria-labelledby="lines">
-    <div class="pick"><h2 id="lines" data-en="Ten lines, sea to sand">عشر خطوط، من البحر للرمل</h2><p data-en="Thirty missions, six quick ones and six hard days. Pick a line to see its landmark.">ثلاثين مهمة، وست سريعة، وست أيام صعبة. اختار خط وشوف معلمه.</p><ol id="list"></ol></div>
+    <div class="pick"><h2 id="lines" data-en="Ten streets to bring back">عشر شوارع بدها ترجع</h2><p data-en="Each has its own building, its own square and its own people. Pick one and drag the picture.">كل شارع إله بنايته وساحته وناسه. اختار واحد واسحب الصورة.</p><ol id="list"></ol></div>
     <div class="map" id="map"></div>
-    <figure><img id="pic" src="./shots/shati.jpg" width="960" height="600" alt=""><figcaption id="cap" aria-live="polite"></figcaption></figure>
+    <figure><div class="ba" dir="ltr"><img id="now" src="./shots/shati-after.jpg" width="960" height="600" alt=""><img id="was" class="was" src="./shots/shati-before.jpg" width="960" height="600" alt=""><b class="l" data-en="Before">قبل</b><b class="r" data-en="After">بعد</b><i></i><input type="range" min="0" max="100" value="50" aria-label="اسحب لتقارن الشارع قبل وبعد" data-en-label="Drag to compare the street before and after"></div><figcaption id="cap" aria-live="polite"></figcaption></figure>
   </section>
-  <section class="hard" aria-labelledby="hard">
-    <img loading="lazy" src="./shots/water.jpg" width="1200" height="750" alt="طابور ميّ حلوة: جيران وجالونات ملوّنة جنب خزان أبيض" data-en-alt="A drinking water queue: neighbours and coloured jerrycans beside a white tank">
-    <div class="daybook"><h2 id="hard" data-en="Hard days, as they were">أيام صعبة، زي ما كانت</h2>
-      <p data-en="Six missions about what people really went through, and a diary with the date and source of every fact.">ست مهمات عن إشي مرّ عالناس فعلًا، ودفتر فيه تاريخ كل معلومة ومصدرها.</p><dl id="days"></dl></div>
+  <section class="odd" aria-labelledby="odd">
+    <h2 id="odd" data-en="And then the odd jobs">وبعدها المشاوير الغريبة</h2>
+    <ul id="odds"></ul>
   </section>
   <section class="org" aria-labelledby="org"><div class="sheet">
-    <h2 id="org" data-en="In the name of Be Human">باسم بي هيومان</h2>
-    <p data-en="You play a driver on the Be Human field crew. The game keeps people first: neighbours have names and jokes, the line is orderly, and the elderly, pregnant women and people with disabilities go first.">بتلعب دور سائق بالفريق الميداني لبي هيومان. اللعبة بتحط الناس أولًا: الجيران إلهم أسماء ونكت، والدور منظّم، وكبار السن والحوامل وذوو الإعاقة بيتقدّموا.</p>
-    <p class="fict" data-en="<b>The depot, delivery points and families are made up.</b> They are not real distribution sites, so do not rely on them to find help.">‏<b>المخزن ونقاط التوزيع والعائلات من خيال اللعبة.</b> مش مواقع توزيع فعلية، فلا تعتمد عليها للوصول لأي مساعدة.</p>
+    <h2 id="org" data-en="Before you set off">قبل ما تطلع</h2>
+    <p class="fict" data-en="<b>The streets follow the real map. The shops, yards and people are made up.</b> Nothing here is a real project or a real place to get help.">‏<b>الشوارع من الخريطة الحقيقية، أما المحلات والمخازن والناس فمن خيال اللعبة.</b> ما في هون مشروع إعمار فعلي ولا مكان فعلي للمساعدة.</p>
     <p data-en="Your progress stays on your device. There is no tracking and nothing to buy.">تقدّمك محفوظ على جهازك بس. ما في تتبّع، وما في إشي للبيع.</p>
-    <p class="links" id="links" hidden></p>
-    <span class="stamp" aria-hidden="true" data-en="Fictional<br>sites">مواقع<br>خيالية</span>
-  </div><a class="tape" href="./play/" data-en="Play now">العب الآن</a></section>
+    <span class="stamp" aria-hidden="true" data-en="Fictional<br>places">أماكن<br>خيالية</span>
+  </div><a class="tape" href="./nammerha/" data-en="Play now">العب الآن</a></section>
+  <section class="first" aria-labelledby="first"><div><h2 id="first" data-en="Our first game: The Aid Has Arrived">لعبتنا الأولى: وصلت المعونة</h2><p data-en="Drive, deliver and hand out on the same ten lines, in the name of Be Human, with a sourced diary of the hard days. Your old progress is still there.">سواقة وتوصيل وتوزيع على نفس الخطوط العشرة، باسم بي هيومان، ومعها دفتر الأيام الصعبة بمصادره. وتقدّمك القديم مكانه.</p></div><a href="./play/" data-en="Open The Aid Has Arrived">افتح «وصلت المعونة»</a></section>
 </main>
 <footer><p data-en="Street shapes <a href='https://www.openstreetmap.org/copyright'>© OpenStreetMap contributors</a>. Map image contains modified Copernicus Sentinel data 2026. Photo textures and skies are CC0 from <a href='https://ambientcg.com'>ambientCG</a>. The rest was made for this game.">شكل الشوارع <a href="https://www.openstreetmap.org/copyright">© المساهمون في OpenStreetMap</a>. صورة الخريطة فيها بيانات Copernicus Sentinel 2026 معدّلة. الخامات والسما المصوّرة من <a href="https://ambientcg.com">ambientCG</a> برخصة CC0. والباقي من صنع اللعبة.</p></footer>
 <script type="module" src="/src/landing.ts"></script>
