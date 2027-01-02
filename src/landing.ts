@@ -51,3 +51,6 @@ const ODD: [LineId, string, string][] = [
   ['nasr', 'pigeons', t('أربع أقفاص حمام بالمقطورة', 'Four pigeon cages in the trailer')], ['nuseirat', 'melon', t('بطيخ مدحرج بالمقطورة', 'Loose watermelons in the trailer')],
 ];
 $('#odds').innerHTML = ODD.map(([l, f, alt]) => { const q = TEXT[l].odd; return `<li><img loading="lazy" src="./shots/${f}.jpg" width="960" height="720" alt="${alt}"><div><h3>${q.name}</h3><blockquote>${q.say}</blockquote><p>${q.who}${t('، ', ', ')}${LINES[l].name}</p></div></li>`; }).join('');
+
+// نسخة محفوظة من زيارة سابقة: نسأل عن الأحدث الآن بدل انتظار المتصفح
+if ('serviceWorker' in navigator) void navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => undefined);

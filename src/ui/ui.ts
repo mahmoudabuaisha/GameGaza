@@ -62,6 +62,7 @@ export class UI {
   <div class="row"><button class="slip" data-a="book">${tr('خريطة القطاع', 'Strip map')}</button><button class="slip" data-a="garage">${tr('الكراج', 'Garage')}</button></div>
   <button class="slip diary" data-a="diary">${icon.diary}<span>${tr('دفتر الأيام الصعبة', 'The hard days diary')}</span></button>
   <div class="row"><button class="slip" data-a="settings">${tr('الإعدادات', 'Settings')}</button><button class="slip" data-a="about">${tr('عن اللعبة', 'About')}</button><button class="slip" data-a="lang" lang="${tr('en', 'ar')}">${tr('English', 'عربي')}</button></div>
+  <a class="slip fresh" href="../nammerha/">${tr('جرّب لعبتنا الجديدة: نعمّرها', 'Try our new game: Nammerha')}</a>
   <p class="best" id="best"></p></div></section>
 <section class="screen paper" data-s="paper"><div class="ncr"><article class="sheet" id="paper" aria-labelledby="mt"></article></div>
   <div class="actions"><button class="tape" data-a="loading">${tr('استلم وحمّل', 'Sign and load')}</button><button class="slip" data-a="book">${tr('الخريطة', 'Map')}</button></div></section>

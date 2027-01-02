@@ -12,7 +12,7 @@ function serviceWorker(): Plugin {
     configResolved(c) { out = resolve(c.root, c.build.outDir); },
     closeBundle() {
       const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(out, resolve(f.parentPath, f.name)).replaceAll('\\', '/')).filter((f) => f !== 'sw.js').sort();
-      const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(resolve(out, f)));
+      const hash = createHash('sha256').update(readFileSync(resolve(import.meta.dirname, 'tools/sw.js'))); for (const f of files) hash.update(f).update(readFileSync(resolve(out, f)));
       // اللعبتان كاملتان بأول خط لهما في القائمة الأساسية. الخطوط غير العربية واللاتينية وصور صفحة التعريف والمهمات ليست شرطًا للعمل
       const later = (f: string) => /-(vietnamese|latin-ext|extra)-|^shots\/|^og\.|autopilot-|\/(rimal|shati|nasr|shujaiya|jabalia|nuseirat|zawaida|deir|khan|mawasi|quick|hard)-/.test(f) && !/\/rimal-(1-)?[\w-]{8}\.js$/.test(f);
       const src = readFileSync(resolve(import.meta.dirname, 'tools/sw.js'), 'utf8');
