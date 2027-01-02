@@ -16,8 +16,8 @@ import { HaraUI } from './build/ui';
 import type { MapData } from './world/roads';
 
 const MAPS = import.meta.glob<{ default: unknown }>('./data/maps/*.json');
-// تجربة مستقلة باسمها وحده: لا اسم مؤسسة على السترات والمركبة واللافتات
-Object.assign(BRAND, { game: NAME, org: NAME, sign: 'نعمّرها', orgEn: 'Nammerha', crew: 'نقل وعمار', color: 0x1f4e9c, colorCss: '#1f4e9c' });
+// لعبة مستقلة باسمها وحده (قرار صاحب المشروع): لا اسم مؤسسة على السترات والمركبة واللافتات، ولا روابطها
+Object.assign(BRAND, { game: NAME, org: NAME, sign: 'نعمّرها', orgEn: 'Nammerha', crew: 'نقل وعمار', color: 0x1f4e9c, colorCss: '#1f4e9c', site: '', donate: '', social: [] });
 const tick = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); });
 
 async function main() {
